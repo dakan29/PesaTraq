@@ -1,0 +1,106 @@
+package ke.pesatrack.app.data.parser
+
+import ke.pesatrack.app.domain.TxSource
+import ke.pesatrack.app.domain.TxType
+
+sealed interface ParseResult {
+    data class Success(val transaction: ParsedTx) : ParseResult
+    data class Ignored(val reason: String) : ParseResult
+    data class Failed(val reason: String) : ParseResult
+}
+
+data class ParsedTx(
+    val code: String?,
+    val source: TxSource,
+    val type: TxType,
+    val amountCents: Long,
+    val feeCents: Long = 0,
+    val balanceCents: Long? = null,
+    val counterparty: String,
+    val reference: String? = null,
+    val timestamp: Long,
+    val rawBody: String,
+    val fulizaDueDate: Long? = null,
+    val originalCode: String? = null
+)
+
+fun interface MessageParser {
+    fun parse(sender: String, body: String, receivedAt: Long): ParseResult
+}
+
+private val codeRegex = Regex("\\b[A-Z0-9]{10,11}\\b", RegexOption.IGNORE_CASE)
+private val dateTimeRegex = Regex(
+    "(\\d{1,2}/\\d{1,2}/\\d{2,4})\\s+at\\s+(\\d{1,2}:\\d{2}\\s?[AP]M)",
+    RegexOption.IGNORE_CASE
+)
+internal val amountRegex = Regex(
+    "(?:Kshs?|KES)\\.?\\s*([\\d,]+(?:\\.\\d{1,2})?)",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun String.codeOrNull(): String? = codeRegex.find(this)?.value
+
+internal fun MatchResult.namedGroup(name: String): String? =
+    try {
+        groups[name]?.value
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+internal fun String.dateOr(receivedAt: Long): Long {
+    val match = dateTimeRegex.find(this) ?: return receivedAt
+    return DateParser.parse(match.groupValues[1], match.groupValues[2], receivedAt)
+}
+
+internal fun String.amountAfter(label: Regex): Long? {
+    val match = label.find(this) ?: return null
+    return AmountParser.parseCents(match.groupValues.last())
+}
+
+internal fun String.cleanedCounterparty(): String =
+    trim().trimEnd('.', ',', ';').replace(Regex("\\s+"), " ")
+        .replace(Regex("\\s+(?:\\+?\\d[\\d ]{8,13})$"), "").trim()
+
+internal fun String.phoneReference(): String? =
+    Regex("(\\+?\\d[\\d ]{8,13})\\s*$").find(this)?.groupValues?.get(1)
+        ?.replace(" ", "")
+
+internal fun buildTransaction(
+    sender: String,
+    body: String,
+    receivedAt: Long,
+    type: TxType,
+    amountCents: Long,
+    counterparty: String = "",
+    reference: String? = null,
+    feeCents: Long = 0,
+    fulizaDueDate: Long? = null
+): ParsedTx = ParsedTx(
+    code = body.codeOrNull(),
+    source = sourceFor(sender),
+    type = type,
+    amountCents = amountCents,
+    feeCents = feeCents,
+    balanceCents = body.amountAfter(newBalanceRegex),
+    counterparty = counterparty.cleanedCounterparty().ifEmpty { sender.trim() },
+    reference = reference?.trim()?.takeIf(String::isNotEmpty),
+    timestamp = body.dateOr(receivedAt),
+    rawBody = body,
+    fulizaDueDate = fulizaDueDate
+)
+
+internal fun sourceFor(sender: String): TxSource {
+    val address = sender.uppercase()
+    return when {
+        address.contains("AIRTEL") -> TxSource.AIRTEL
+        listOf("TALA", "BRANCH", "MSHWARI", "M-SHWARI", "FULIZA").any(address::contains) ->
+            TxSource.LOAN_APP
+        address.contains("MPESA") || address.contains("M-PESA") -> TxSource.MPESA
+        else -> TxSource.BANK
+    }
+}
+
+internal val newBalanceRegex = Regex(
+    "(?:New\\s+)?(?:M-PESA\\s+)?balance\\s+(?:is|:)\\s*(?:Kshs?|KES)\\.?\\s*([\\d,]+(?:\\.\\d{1,2})?)",
+    RegexOption.IGNORE_CASE
+)

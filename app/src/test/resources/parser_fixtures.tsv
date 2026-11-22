@@ -1,0 +1,80 @@
+# expected type | sender | message
+RECEIVED	MPESA	SHK1A2B3C4D Confirmed. You have received Ksh1,500.00 from JOHN DOE 0712345678 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh3,250.50.
+RECEIVED	MPESA	SHK1A2B3C4E Confirmed. You have received Ksh1,501.00 from JANE DOE 0712345679 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh3,251.50.
+RECEIVED	MPESA	SHK1A2B3C4F Confirmed. You have received Ksh1,502.00 from ALEX KAMAU 0712345680 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh3,252.50.
+RECEIVED	MPESA	SHK1A2B3C40 Confirmed. You have received Ksh1,503.00 from MARY NJERI 0712345681 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh3,253.50.
+RECEIVED	MPESA	SHK1A2B3C41 Confirmed. You have received Ksh1,504.00 from PETER OTIENO 0712345682 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh3,254.50.
+SENT	MPESA	SHK1A2B3C42 Confirmed. Ksh500.00 sent to JANE DOE 0722345678 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh2,750.50. Transaction cost, Ksh7.00.
+SENT	MPESA	SHK1A2B3C43 Confirmed. Ksh501.00 sent to JOHN DOE 0722345679 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh2,749.50. Transaction cost, Ksh7.00.
+SENT	MPESA	SHK1A2B3C44 Confirmed. Ksh502.00 sent to MARY NJERI 0722345680 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh2,748.50. Transaction cost, Ksh7.00.
+SENT	MPESA	SHK1A2B3C45 Confirmed. Ksh503.00 sent to PETER OTIENO 0722345681 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh2,747.50. Transaction cost, Ksh7.00.
+SENT	MPESA	SHK1A2B3C46 Confirmed. Ksh504.00 sent to ALEX KAMAU 0722345682 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh2,746.50. Transaction cost, Ksh7.00.
+PAYBILL	MPESA	SHK1A2B3C47 Confirmed. Ksh1,200.00 sent to KENYA POWER for account 12345678 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,550.50. Transaction cost, Ksh0.00.
+PAYBILL	MPESA	SHK1A2B3C48 Confirmed. Ksh1,201.00 sent to NAIROBI WATER for account 12345679 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,551.50. Transaction cost, Ksh1.00.
+PAYBILL	MPESA	SHK1A2B3C49 Confirmed. Ksh1,202.00 sent to ZUKU for account 12345680 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,552.50. Transaction cost, Ksh2.00.
+PAYBILL	MPESA	SHK1A2B3C50 Confirmed. Ksh1,203.00 sent to SAFARICOM HOME for account 12345681 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,553.50. Transaction cost, Ksh3.00.
+PAYBILL	MPESA	SHK1A2B3C51 Confirmed. Ksh1,204.00 sent to STARTIMES for account 12345682 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,554.50. Transaction cost, Ksh4.00.
+TILL	MPESA	SHK1A2B3C52 Confirmed. Ksh350.00 paid to NAIVAS SUPERMARKET. on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,200.50. Transaction cost, Ksh0.00.
+TILL	MPESA	SHK1A2B3C53 Confirmed. Ksh351.00 paid to QUICKMART. on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,201.50. Transaction cost, Ksh1.00.
+TILL	MPESA	SHK1A2B3C54 Confirmed. Ksh352.00 paid to CARREFOUR. on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,202.50. Transaction cost, Ksh2.00.
+TILL	MPESA	SHK1A2B3C55 Confirmed. Ksh353.00 paid to CHANDARANA. on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,203.50. Transaction cost, Ksh3.00.
+TILL	MPESA	SHK1A2B3C56 Confirmed. Ksh354.00 paid to EASTMATT. on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,204.50. Transaction cost, Ksh4.00.
+WITHDRAWAL	MPESA	SHK1A2B3C57 Confirmed. on 5/11/26 at 2:15 PM Withdraw Ksh2,000.00 from 123456 - JOHN AGENT New M-PESA balance is Ksh800.00. Transaction cost, Ksh28.00.
+WITHDRAWAL	MPESA	SHK1A2B3C58 Confirmed. on 5/11/26 at 2:15 PM Withdraw Ksh2,001.00 from 123457 - MARY AGENT New M-PESA balance is Ksh801.00. Transaction cost, Ksh28.00.
+WITHDRAWAL	MPESA	SHK1A2B3C59 Confirmed. on 5/11/26 at 2:15 PM Withdraw Ksh2,002.00 from 123458 - ALEX AGENT New M-PESA balance is Ksh802.00. Transaction cost, Ksh28.00.
+WITHDRAWAL	MPESA	SHK1A2B3C60 Confirmed. on 5/11/26 at 2:15 PM Withdraw Ksh2,003.00 from 123459 - PETER AGENT New M-PESA balance is Ksh803.00. Transaction cost, Ksh28.00.
+WITHDRAWAL	MPESA	SHK1A2B3C61 Confirmed. on 5/11/26 at 2:15 PM Withdraw Ksh2,004.00 from 123460 - JANE AGENT New M-PESA balance is Ksh804.00. Transaction cost, Ksh28.00.
+DEPOSIT	MPESA	SHK1A2B3C62 Confirmed. On 5/11/26 at 2:15 PM Give Ksh1,000.00 cash to JOHN AGENT New M-PESA balance is Ksh1,800.00.
+DEPOSIT	MPESA	SHK1A2B3C63 Confirmed. On 5/11/26 at 2:15 PM Give Ksh1,001.00 cash to MARY AGENT New M-PESA balance is Ksh1,801.00.
+DEPOSIT	MPESA	SHK1A2B3C64 Confirmed. On 5/11/26 at 2:15 PM Give Ksh1,002.00 cash to ALEX AGENT New M-PESA balance is Ksh1,802.00.
+DEPOSIT	MPESA	SHK1A2B3C65 Confirmed. On 5/11/26 at 2:15 PM Give Ksh1,003.00 cash to PETER AGENT New M-PESA balance is Ksh1,803.00.
+DEPOSIT	MPESA	SHK1A2B3C66 Confirmed. On 5/11/26 at 2:15 PM Give Ksh1,004.00 cash to JANE AGENT New M-PESA balance is Ksh1,804.00.
+AIRTIME	MPESA	SHK1A2B3C67 confirmed. You bought Ksh100.00 of airtime on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,700.00.
+AIRTIME	MPESA	SHK1A2B3C68 confirmed. You bought Ksh101.00 of airtime on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,701.00.
+AIRTIME	MPESA	SHK1A2B3C69 confirmed. You bought Ksh102.00 of airtime on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,702.00.
+AIRTIME	MPESA	SHK1A2B3C70 confirmed. You bought Ksh103.00 of airtime on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,703.00.
+AIRTIME	MPESA	SHK1A2B3C71 confirmed. You bought Ksh104.00 of airtime on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,704.00.
+FULIZA_DRAW	MPESA	SHK1A2B3C72 Confirmed. Fuliza M-PESA amount is Ksh200.00. Access fee charged Ksh2.00. Total Fuliza M-PESA outstanding amount is Ksh202.00 due on 6/12/26.
+FULIZA_DRAW	MPESA	SHK1A2B3C73 Confirmed. Fuliza M-PESA amount is Ksh201.00. Access fee charged Ksh2.00. Total Fuliza M-PESA outstanding amount is Ksh203.00 due on 6/12/26.
+FULIZA_DRAW	MPESA	SHK1A2B3C74 Confirmed. Fuliza M-PESA amount is Ksh202.00. Access fee charged Ksh2.00. Total Fuliza M-PESA outstanding amount is Ksh204.00 due on 6/12/26.
+FULIZA_DRAW	MPESA	SHK1A2B3C75 Confirmed. Fuliza M-PESA amount is Ksh203.00. Access fee charged Ksh2.00. Total Fuliza M-PESA outstanding amount is Ksh205.00 due on 6/12/26.
+FULIZA_DRAW	MPESA	SHK1A2B3C76 Confirmed. Fuliza M-PESA amount is Ksh204.00. Access fee charged Ksh2.00. Total Fuliza M-PESA outstanding amount is Ksh206.00 due on 6/12/26.
+FULIZA_REPAY	MPESA	SHK1A2B3C77 Confirmed. Ksh500.00 from your M-PESA has been used to partially pay your outstanding Fuliza M-PESA. Available Fuliza M-PESA limit is Ksh1,000.00.
+FULIZA_REPAY	MPESA	SHK1A2B3C78 Confirmed. Ksh501.00 from your M-PESA has been used to partially pay your outstanding Fuliza M-PESA. Available Fuliza M-PESA limit is Ksh1,000.00.
+FULIZA_REPAY	MPESA	SHK1A2B3C79 Confirmed. Ksh502.00 from your M-PESA has been used to fully pay your outstanding Fuliza M-PESA. Available Fuliza M-PESA limit is Ksh1,000.00.
+FULIZA_REPAY	MPESA	SHK1A2B3C80 Confirmed. Ksh503.00 from your M-PESA has been used to partially pay your outstanding Fuliza M-PESA. Available Fuliza M-PESA limit is Ksh1,000.00.
+FULIZA_REPAY	MPESA	SHK1A2B3C81 Confirmed. Ksh504.00 from your M-PESA has been used to fully pay your outstanding Fuliza M-PESA. Available Fuliza M-PESA limit is Ksh1,000.00.
+REVERSAL	MPESA	SHK1A2B3C82 Confirmed. Reversal of transaction SHK0Z9Y8X7W has been successfully reversed on 5/11/26 at 2:15 PM and Ksh500.00 is credited to your M-PESA account. New M-PESA balance is Ksh2,000.00.
+REVERSAL	MPESA	SHK1A2B3C83 Confirmed. Reversal of transaction SHK0Z9Y8X7X has been successfully reversed on 5/11/26 at 2:15 PM and Ksh501.00 is credited to your M-PESA account. New M-PESA balance is Ksh2,001.00.
+REVERSAL	MPESA	SHK1A2B3C84 Confirmed. Reversal of transaction SHK0Z9Y8X7Y has been successfully reversed on 5/11/26 at 2:15 PM and Ksh502.00 is credited to your M-PESA account. New M-PESA balance is Ksh2,002.00.
+REVERSAL	MPESA	SHK1A2B3C85 Confirmed. Reversal of transaction SHK0Z9Y8X7Z has been successfully reversed on 5/11/26 at 2:15 PM and Ksh503.00 is credited to your M-PESA account. New M-PESA balance is Ksh2,003.00.
+REVERSAL	MPESA	SHK1A2B3C86 Confirmed. Reversal of transaction SHK0Z9Y8X7A has been successfully reversed on 5/11/26 at 2:15 PM and Ksh504.00 is credited to your M-PESA account. New M-PESA balance is Ksh2,004.00.
+RECEIVED	AIRTELMONEY	A1B2C3D4E5 You have received KES 120.00 from JOHN DOE 0733333333 on 5/11/26 at 2:15 PM. Airtel Money balance: KES 500.00.
+SENT	AIRTELMONEY	A1B2C3D4E6 You sent KES 121.00 to JANE DOE 0733333334 on 5/11/26 at 2:15 PM. Airtel Money balance: KES 499.00.
+PAYBILL	AIRTELMONEY	A1B2C3D4E7 You paid KES 122.00 to KENYA POWER on 5/11/26 at 2:15 PM. Airtel Money balance: KES 498.00.
+WITHDRAWAL	AIRTELMONEY	A1B2C3D4E8 KES 123.00 withdrawn at AGENT 1234 on 5/11/26 at 2:15 PM. Airtel Money balance: KES 497.00.
+AIRTIME	AIRTELMONEY	A1B2C3D4E9 You bought KES 124.00 airtime on 5/11/26 at 2:15 PM. Airtel Money balance: KES 496.00.
+BANK_CREDIT	KCB	Acc XXXX credited with KES 25,000.00 on 05/11/2026. Ref SALARY NOV. Bal KES 40,120.55
+BANK_DEBIT	KCB	Acc XXXX debited with KES 2,500.00 on 05/11/2026. Ref RENT NOV. Bal KES 37,620.55
+BANK_CREDIT	EQUITYBANK	Account XXXX credited with KES 25,000.00 on 05/11/2026. Ref SALARY NOV. Bal KES 40,120.55
+BANK_DEBIT	EQUITYBANK	Account XXXX debited with KES 2,500.00 on 05/11/2026. Ref RENT NOV. Bal KES 37,620.55
+BANK_CREDIT	COOPBANK	Acc XXXX credited with KES 25,000.00 on 05/11/2026. Ref SALARY NOV. Bal KES 40,120.55
+BANK_DEBIT	COOPBANK	Acc XXXX debited with KES 2,500.00 on 05/11/2026. Ref RENT NOV. Bal KES 37,620.55
+BANK_CREDIT	ABSA	Acc XXXX credited with KES 25,000.00 on 05/11/2026. Ref SALARY NOV. Bal KES 40,120.55
+BANK_DEBIT	ABSA	Acc XXXX debited with KES 2,500.00 on 05/11/2026. Ref RENT NOV. Bal KES 37,620.55
+BANK_CREDIT	STANBIC	Acc XXXX credited with KES 25,000.00 on 05/11/2026. Ref SALARY NOV. Bal KES 40,120.55
+BANK_DEBIT	STANBIC	Acc XXXX debited with KES 2,500.00 on 05/11/2026. Ref RENT NOV. Bal KES 37,620.55
+BANK_CREDIT	NCBA	Acc XXXX credited with KES 25,000.00 on 05/11/2026. Ref SALARY NOV. Bal KES 40,120.55
+BANK_DEBIT	NCBA	Acc XXXX debited with KES 2,500.00 on 05/11/2026. Ref RENT NOV. Bal KES 37,620.55
+BANK_CREDIT	DTB	Acc XXXX credited with KES 25,000.00 on 05/11/2026. Ref SALARY NOV. Bal KES 40,120.55
+BANK_DEBIT	DTB	Acc XXXX debited with KES 2,500.00 on 05/11/2026. Ref RENT NOV. Bal KES 37,620.55
+LOAN_DRAW	TALA	Your loan of KES 5,000.00 has been disbursed to your account.
+LOAN_DRAW	BRANCH	Loan disbursed: KES 5,100.00 to your account.
+LOAN_DRAW	MSHWARI	Loan amount KES 5,200.00 disbursed to your account.
+LOAN_REPAY	TALA	Your loan repayment of KES 500.00 was received.
+LOAN_REPAY	BRANCH	You repaid KES 600.00 of your loan.
+IGNORED	MPESA	Your OTP verification code is 123456. Do not share it.
+IGNORED	MPESA	Special offer: enjoy a limited time offer and discount today.
+IGNORED	MPESA	Your balance is KES 100.00.
+IGNORED	UNKNOWN	Win a prize now. Buy now and subscribe now.
+IGNORED	UNKNOWN	Your one-time password is 123456.
