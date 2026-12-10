@@ -14,11 +14,21 @@ private val Context.senderAllowlistStore by preferencesDataStore(name = "sender_
 class SenderAllowlist @Inject constructor(@ApplicationContext private val context: Context) {
     suspend fun senders(): Set<String> =
         context.senderAllowlistStore.data.map { preferences ->
-            preferences[SENDERS_KEY]?.mapNotNull(::normalize)?.toSet() ?: DEFAULT_SENDERS
+            ((preferences[SENDERS_KEY] ?: defaultFinancialSenders()) + REQUIRED_SENDERS)
+                .mapNotNull(::normalize)
+                .toSet()
         }.first()
 
-    suspend fun isAllowed(address: String?): Boolean =
-        address?.let(::normalize)?.let { it in expandKnownSenderAliases(senders()) } ?: false
+    suspend fun isAllowed(address: String?): Boolean {
+        val normalized = normalizeSender(address) ?: return false
+        val compactAddress = normalized.compactForMatching()
+        return expandKnownSenderAliases(senders()).any { allowed ->
+            val compactAllowed = allowed.compactForMatching()
+            compactAllowed == compactAddress ||
+                (compactAllowed.length >= PREFIX_MATCH_MIN_LENGTH &&
+                    compactAddress.startsWith(compactAllowed))
+        }
+    }
 
     suspend fun add(address: String) {
         val normalized = normalize(address) ?: error("Sender address cannot be blank")
@@ -45,18 +55,34 @@ class SenderAllowlist @Inject constructor(@ApplicationContext private val contex
     }
 
     private fun currentSenders(preferences: androidx.datastore.preferences.core.Preferences): MutableSet<String> =
-        (preferences[SENDERS_KEY] ?: DEFAULT_SENDERS).toMutableSet()
+        ((preferences[SENDERS_KEY] ?: defaultFinancialSenders()) + REQUIRED_SENDERS)
+            .mapNotNull(::normalize)
+            .toMutableSet()
 
     private companion object {
         val SENDERS_KEY = stringSetPreferencesKey("senders")
-        val DEFAULT_SENDERS = setOf(
-            "MPESA", "M-PESA", "AIRTELMONEY", "AIRTEL MONEY", "KCB", "KCBMPESA",
-            "EQUITYBANK", "EQUITY", "EQTY", "COOPBANK", "CO-OP BANK", "ABSA", "ABSABANK",
-            "STANBIC", "NCBA", "DTB", "FAMILYBANK", "I&M", "STANCHART", "TALA",
-            "BRANCH", "FULIZA", "MSHWARI", "M-SHWARI", "HF GROUP", "SIDIAN", "FAULU"
-        )
+        const val PREFIX_MATCH_MIN_LENGTH = 4
     }
 }
+
+/**
+ * Senders that must always be read so utility and telecom alerts are not silently
+ * dropped. They are merged with any previously stored allowlist, which keeps existing
+ * installs working without asking the user to re-add them.
+ */
+internal val REQUIRED_SENDERS = setOf("KENYA POWER", "KPLC", "SAFARICOM")
+
+private val BASE_DEFAULT_SENDERS = setOf(
+    "MPESA", "M-PESA", "AIRTELMONEY", "AIRTEL MONEY", "KCB", "KCBMPESA",
+    "EQUITYBANK", "EQUITY", "EQTY", "COOPBANK", "CO-OP BANK", "ABSA", "ABSABANK",
+    "STANBIC", "NCBA", "DTB", "FAMILYBANK", "I&M", "STANCHART", "TALA",
+    "BRANCH", "FULIZA", "MSHWARI", "M-SHWARI", "HF GROUP", "SIDIAN", "FAULU"
+)
+
+internal fun defaultFinancialSenders(): Set<String> = BASE_DEFAULT_SENDERS + REQUIRED_SENDERS
+
+internal fun String.compactForMatching(): String =
+    uppercase().replace(Regex("[^A-Z0-9]"), "")
 
 internal fun expandKnownSenderAliases(senders: Set<String>): Set<String> {
     val normalizedSenders = senders.mapNotNull(::normalizeSender).toSet()

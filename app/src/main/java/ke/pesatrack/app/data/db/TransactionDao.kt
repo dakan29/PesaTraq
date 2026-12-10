@@ -74,6 +74,46 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE dedupeKey = :key LIMIT 1")
     suspend fun byDedupeKey(key: String): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE smsId = :smsId LIMIT 1")
+    suspend fun bySmsId(smsId: Long): TransactionEntity?
+
+    /**
+     * Older imports stored some rows without an SMS id. Matching the original body lets a
+     * re-parse hide an advert that was previously mistaken for a transaction, even when the
+     * user later adjusted its category.
+     */
+    @Query(
+        """SELECT * FROM transactions
+           WHERE rawBody = :rawBody AND hidden = 0
+           ORDER BY id
+           LIMIT 1"""
+    )
+    suspend fun autoEntryByRawBody(rawBody: String): TransactionEntity?
+
+    /**
+     * Finds the M-PESA payment that paid for a prepaid utility token so the token SMS
+     * does not create a second, double-counted expense.
+     */
+    @Query(
+        """SELECT * FROM transactions
+           WHERE amountCents = :amountCents AND currency = :currency
+             AND timestamp BETWEEN :start AND :end
+             AND hidden = 0 AND duplicateOfId IS NULL
+             AND (UPPER(counterparty) LIKE '%KPLC%' OR UPPER(counterparty) LIKE '%KENYA POWER%')
+           ORDER BY ABS(timestamp - :anchor)
+           LIMIT 1"""
+    )
+    suspend fun matchingUtilityPayment(
+        amountCents: Long,
+        currency: String,
+        start: Long,
+        end: Long,
+        anchor: Long
+    ): TransactionEntity?
+
+    @Query("UPDATE transactions SET reference = :reference WHERE id = :id AND userEdited = 0")
+    suspend fun updateReference(id: Long, reference: String)
+
     @Query("SELECT * FROM transactions WHERE source = :source AND code = :code AND type = :type LIMIT 1")
     suspend fun byCodeType(
         source: ke.pesatrack.app.domain.TxSource,
@@ -106,6 +146,9 @@ interface TransactionDao {
            WHERE counterpartyKey = :counterpartyKey AND userEdited = 0"""
     )
     suspend fun updateCategoryForCounterparty(counterpartyKey: String, categoryId: Long): Int
+
+    @Query("UPDATE transactions SET categoryId = :categoryId WHERE id = :id AND userEdited = 0")
+    suspend fun assignCategory(id: Long, categoryId: Long)
 
     @Query("UPDATE transactions SET hidden = 1 WHERE id = :id")
     suspend fun hide(id: Long)

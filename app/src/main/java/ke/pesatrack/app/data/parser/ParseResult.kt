@@ -86,10 +86,11 @@ internal fun buildTransaction(
     feeCents: Long = 0,
     fulizaDueDate: Long? = null,
     suggestedCategoryId: Long? = null,
-    currency: String = "KES"
+    currency: String = "KES",
+    source: TxSource? = null
 ): ParsedTx = ParsedTx(
     code = body.codeOrNull(),
-    source = sourceFor(sender),
+    source = source ?: sourceFor(sender),
     type = type,
     amountCents = amountCents,
     feeCents = feeCents,

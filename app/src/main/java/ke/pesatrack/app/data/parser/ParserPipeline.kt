@@ -6,6 +6,8 @@ class ParserPipeline(
     private val bankTemplateParser: MessageParser = BankTemplateParser(),
     private val bankCardParser: MessageParser = BankCardParser(),
     private val equityParser: MessageParser = EquityParser(),
+    private val kenyaPowerParser: MessageParser = KenyaPowerParser(),
+    private val safaricomParser: MessageParser = SafaricomParser(),
     private val genericParser: MessageParser = GenericParser()
 ) {
     fun parse(sender: String, body: String, receivedAt: Long): ParseResult {
@@ -13,6 +15,8 @@ class ParserPipeline(
         val parsers = listOf(
             mpesaParser,
             airtelParser,
+            safaricomParser,
+            kenyaPowerParser,
             bankTemplateParser,
             bankCardParser,
             equityParser,
@@ -51,7 +55,7 @@ class ParserPipeline(
             RegexOption.IGNORE_CASE
         )
         val transactionSignalRegex = Regex(
-            """\b(?:credited|debited|received|sent|paid|transferred|withdrawn|withdrawal|deposited|purchase[ds]?|spent|airtime|loan|disbursed|repaid|refund(?:ed)?)\b""",
+            """\b(?:credited|debited|received|sent|paid|transferred|withdrawn|withdrawal|deposited|purchase[ds]?|bought|spent|airtime|data\s+bundle|topped\s+up|recharged|subscribed|loan|disbursed|repaid|refund(?:ed)?)\b""",
             RegexOption.IGNORE_CASE
         )
     }

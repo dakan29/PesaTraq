@@ -15,7 +15,7 @@ class RoomSmsMessageStore @Inject constructor(
 ) : SmsMessageStore {
     override suspend fun process(message: FinancialSms) {
         when (val result = parserPipeline.parse(message.sender, message.body, message.timestamp)) {
-            is ParseResult.Ignored -> Unit
+            is ParseResult.Ignored -> hideSupersededAutoEntry(message)
             is ParseResult.Failed -> {
                 val unparsedDao = database.unparsedMessageDao()
                 if (!unparsedDao.exists(message.sender, message.body, message.timestamp)) {
@@ -34,6 +34,30 @@ class RoomSmsMessageStore @Inject constructor(
                     ?: matchingCategory(transaction.counterparty, database.merchantRuleDao().all())
                     ?: defaultCategory(transaction.type)
                 val transactionDao = database.transactionDao()
+                // A message may be re-imported after parser improvements. Never store the
+                // same SMS twice, but refresh its category when the parser now knows better.
+                val existingForSms = message.id?.let { transactionDao.bySmsId(it) }
+                if (existingForSms != null) {
+                    if (!existingForSms.userEdited && existingForSms.categoryId != categoryId) {
+                        transactionDao.assignCategory(existingForSms.id, categoryId)
+                    }
+                    return
+                }
+                // A prepaid token SMS repeats the M-PESA payment that bought it. Attach the
+                // token to that expense instead of counting the same money twice.
+                if (message.isKenyaPowerMessage() && transaction.reference != null) {
+                    val match = transactionDao.matchingUtilityPayment(
+                        amountCents = transaction.amountCents,
+                        currency = transaction.currency,
+                        start = transaction.timestamp - UTILITY_MATCH_WINDOW_MILLIS,
+                        end = transaction.timestamp + UTILITY_MATCH_WINDOW_MILLIS,
+                        anchor = transaction.timestamp
+                    )
+                    if (match != null) {
+                        transactionDao.updateReference(match.id, transaction.reference)
+                        return
+                    }
+                }
                 // Parser improvements change the dedupe key. Skip a message whose money movement
                 // is already stored so re-importing never doubles earlier bank transactions.
                 if (transaction.source == ke.pesatrack.app.domain.TxSource.BANK &&
@@ -106,6 +130,22 @@ class RoomSmsMessageStore @Inject constructor(
         return "${transaction.source}|$digest"
     }
 
+    private suspend fun hideSupersededAutoEntry(message: FinancialSms) {
+        val transactionDao = database.transactionDao()
+        // Match by SMS id first, then by the original text for rows imported before ids
+        // were stored. A message the pipeline now rejects (promotion, notification, OTP)
+        // can never be a transaction, so hide any row it once produced.
+        val existing = message.id?.let { transactionDao.bySmsId(it) }
+            ?: transactionDao.autoEntryByRawBody(message.body)
+            ?: return
+        if (!existing.hidden) transactionDao.hide(existing.id)
+    }
+
+    private fun FinancialSms.isKenyaPowerMessage(): Boolean {
+        val compact = sender.uppercase().replace(Regex("[^A-Z0-9]"), "")
+        return compact.contains("KPLC") || compact.contains("KENYAPOWER")
+    }
+
     private fun defaultCategory(type: TxType): Long = when (type) {
         TxType.RECEIVED -> 21
         TxType.REVERSAL -> 23
@@ -124,6 +164,7 @@ class RoomSmsMessageStore @Inject constructor(
     private companion object {
         const val MINUTE_MILLIS = 60_000L
         const val DAY_MILLIS = 86_400_000L
+        const val UTILITY_MATCH_WINDOW_MILLIS = 10 * MINUTE_MILLIS
         val fulizaTypes = setOf(TxType.FULIZA_DRAW, TxType.FULIZA_REPAY)
         val codeDedupeSources = setOf(
             ke.pesatrack.app.domain.TxSource.MPESA,

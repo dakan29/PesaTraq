@@ -69,7 +69,7 @@ class MpesaParser : MessageParser {
         const val AMOUNT = """(?:Kshs?|KES)\.?\s*[\d,]+(?:\.\d{1,2})?"""
         const val DATE = """\d{1,2}/\d{1,2}/\d{2,4}"""
         const val TIME = """\d{1,2}:\d{2}\s?[AP]M"""
-        const val CODE = """(?<code>[A-Z0-9]{10,11})\s+Confirmed\.?\s+"""
+        const val CODE = """\b(?<code>[A-Z0-9]{10,11})\s+Confirmed\.?\s*"""
         const val DATE_TIME = """(?<date>$DATE)\s+at\s+(?<time>$TIME)"""
 
         val patterns = listOf(

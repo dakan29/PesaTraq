@@ -356,6 +356,112 @@ class ParserPipelineTest {
     }
 
     @Test
+    fun kenyaPowerTokenPurchaseParsesAsUtilityExpense() {
+        val body = "Mtr:54604567591\nToken:5689-8699-6556-0685-2688\n" +
+            "Date:20261206 19:44\nUnits:24.9\nAmt:1000.00\nTknAmt:461.77\n" +
+            "OtherCharges:538.23\nFor Details dial *977#"
+        val result = pipeline.parse("KENYA POWER", body, receivedAt = 1L)
+
+        assertTrue(result is ParseResult.Success)
+        val transaction = (result as ParseResult.Success).transaction
+        assertEquals(TxType.PAYBILL, transaction.type)
+        assertEquals(TxSource.OTHER, transaction.source)
+        assertEquals(100_000L, transaction.amountCents)
+        assertEquals(5L, transaction.suggestedCategoryId)
+        assertEquals("Kenya Power", transaction.counterparty)
+        assertEquals("56898699655606852688", transaction.reference)
+        assertEquals(
+            LocalDateTime.of(2026, 12, 6, 19, 44)
+                .atZone(ZoneId.of("Africa/Nairobi")).toInstant().toEpochMilli(),
+            transaction.timestamp
+        )
+    }
+
+    @Test
+    fun kplcPrepaidRechargeParsesAsUtilityExpense() {
+        val body = "KPLC: Your prepaid meter 12345678 has been successfully recharged with " +
+            "Kshs 250.00. Token: 9876 5432 1098 7654 3210."
+        val result = pipeline.parse("KPLC", body, receivedAt = 1L)
+
+        assertTrue(result is ParseResult.Success)
+        val transaction = (result as ParseResult.Success).transaction
+        assertEquals(TxType.PAYBILL, transaction.type)
+        assertEquals(25_000L, transaction.amountCents)
+        assertEquals(5L, transaction.suggestedCategoryId)
+        assertEquals("98765432109876543210", transaction.reference)
+    }
+
+    @Test
+    fun kenyaPowerOutageNoticeIsIgnored() {
+        val body = "Dear Customer,\nReport power outages via MyPower App or *977# and receive " +
+            "a reference number. We'll follow up and keep you informed until resolution."
+        val result = pipeline.parse("KENYA_POWER", body, receivedAt = 1L)
+
+        assertTrue(result is ParseResult.Ignored)
+    }
+
+    @Test
+    fun safaricomAirtimePurchaseParsesAsAirtimeAndData() {
+        val body = "You have bought Kshs 100.00 of airtime. Your airtime balance is " +
+            "Kshs 100.00. Thank you for using Safaricom."
+        val result = pipeline.parse("Safaricom", body, receivedAt = 1L)
+
+        assertTrue(result is ParseResult.Success)
+        val transaction = (result as ParseResult.Success).transaction
+        assertEquals(TxType.AIRTIME, transaction.type)
+        assertEquals(TxSource.OTHER, transaction.source)
+        assertEquals(10_000L, transaction.amountCents)
+        assertEquals(7L, transaction.suggestedCategoryId)
+        assertEquals("Safaricom Airtime", transaction.counterparty)
+    }
+
+    @Test
+    fun safaricomDataBundlePurchaseParsesAsAirtimeAndData() {
+        val body = "You have successfully purchased a 1.5GB data bundle for Kshs 50.00. " +
+            "Valid for 24 hours. Thank you for choosing Safaricom."
+        val result = pipeline.parse("SAFARICOM", body, receivedAt = 1L)
+
+        assertTrue(result is ParseResult.Success)
+        val transaction = (result as ParseResult.Success).transaction
+        assertEquals(TxType.AIRTIME, transaction.type)
+        assertEquals(5_000L, transaction.amountCents)
+        assertEquals(7L, transaction.suggestedCategoryId)
+        assertEquals("Safaricom Data", transaction.counterparty)
+    }
+
+    @Test
+    fun safaricomPromotionIsIgnoredInsteadOfBecomingAnExpense() {
+        val body = "Chat Ibambe! Spend Ksh 8.80 More on SMS Today to Enjoy FREE 200 SMS. " +
+            "To Achieve your SMS target Faster, dial *188# and purchase a daily, weekly or " +
+            "monthly SMS bundle."
+        val result = pipeline.parse("Safaricom", body, receivedAt = 1L)
+
+        assertTrue(result.toString(), result is ParseResult.Ignored)
+    }
+
+    @Test
+    fun safaricomRechargeConfirmationDoesNotDuplicateTheMpesaPayment() {
+        val body = "Recharge of 100.00 KSH by Mpesa account 254723311160 was successful. " +
+            "Balance:188.44 KSH,expiry date:2027-03-09.Tariff: Uwezo."
+        val result = pipeline.parse("Safaricom", body, receivedAt = 1L)
+
+        assertTrue(result is ParseResult.Ignored)
+    }
+
+    @Test
+    fun mpesaAirtimeConfirmationWithoutSpaceAfterConfirmedParses() {
+        val body = "UL95L5LNPE confirmed.You bought Ksh100.00 of airtime on 9/12/26 at " +
+            "9:19 PM.New M-PESA balance is Ksh0.00. Transaction cost, Ksh0.00."
+        val result = pipeline.parse("MPESA", body, receivedAt = 1L)
+
+        assertTrue(result is ParseResult.Success)
+        val transaction = (result as ParseResult.Success).transaction
+        assertEquals(TxType.AIRTIME, transaction.type)
+        assertEquals(10_000L, transaction.amountCents)
+        assertEquals("UL95L5LNPE", transaction.code)
+    }
+
+    @Test
     fun amountsUseExactMinorUnitsAndRejectMoreThanTwoDecimals() {
         assertEquals(150_050L, AmountParser.parseCents("1,500.50"))
         assertEquals(100L, AmountParser.parseCents("1"))

@@ -119,8 +119,5 @@ class ContentSmsReader @Inject constructor(
         const val COMPACT_ADDRESS =
             "REPLACE(REPLACE(REPLACE(REPLACE(UPPER(TRIM(address)), ' ', ''), '-', ''), '.', ''), '&', '')"
         val INBOX_URI: Uri = Uri.parse("content://sms/inbox")
-
-        fun String.compactForMatching(): String =
-            uppercase().replace(Regex("[^A-Z0-9]"), "")
     }
 }
