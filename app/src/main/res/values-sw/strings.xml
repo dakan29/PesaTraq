@@ -34,6 +34,9 @@
     <string name="import_progress">Ujumbe %1$d kati ya %2$d umeshughulikiwa</string>
     <string name="foreign_currency_title">Sarafu za kigeni</string>
     <string name="foreign_currency_description">Miamala ya kadi katika sarafu zingine huwekwa kando na jumla zako za shilingi.</string>
+    <string name="currency_detail_title">Matumizi ya %1$s</string>
+    <string name="detail_empty">Hakuna matumizi katika kipindi hiki.</string>
+    <string name="close">Funga</string>
     <string name="import_permission_error">Ruhusa ya SMS inahitajika ili kuingiza ujumbe.</string>
     <string name="import_failed">Uingizaji umeshindwa: %1$s</string>
     <string name="change_category">Badilisha kategoria</string>

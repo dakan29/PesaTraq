@@ -34,6 +34,9 @@
     <string name="import_progress">%1$d of %2$d messages processed</string>
     <string name="foreign_currency_title">Foreign currency</string>
     <string name="foreign_currency_description">Card transactions in other currencies are kept separate from your shilling totals.</string>
+    <string name="currency_detail_title">%1$s expenses</string>
+    <string name="detail_empty">No expenses in this period.</string>
+    <string name="close">Close</string>
     <string name="import_permission_error">SMS permission is needed to import messages.</string>
     <string name="import_failed">Import failed: %1$s</string>
     <string name="change_category">Change category</string>

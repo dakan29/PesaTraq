@@ -122,6 +122,7 @@ import ke.pesatrack.app.data.sms.SmsMessageStore
 import ke.pesatrack.app.data.sms.SmsReader
 import ke.pesatrack.app.data.sms.ImportState
 import ke.pesatrack.app.domain.CategoryKind
+import ke.pesatrack.app.domain.CalendarDateRange
 import ke.pesatrack.app.domain.CalendarDateRanges
 import ke.pesatrack.app.domain.RecurringDetector
 import ke.pesatrack.app.domain.TxSource
@@ -696,13 +697,6 @@ private fun TransactionsScreen(
             it.note.contains(search, ignoreCase = true) ||
             it.reference.orEmpty().contains(search, ignoreCase = true)
     }
-    // Foreign-currency bank card spending is kept out of the shilling totals, so show it
-    // separately here where it can be read in its own currency.
-    val foreignTotals = data.transactions
-        .filter { !it.currency.equals("KES", ignoreCase = true) }
-        .groupBy { it.currency.uppercase() }
-        .mapValues { (_, list) -> list.sumOf { it.amountCents + it.feeCents } }
-        .toSortedMap()
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)
@@ -726,36 +720,6 @@ private fun TransactionsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
-        }
-        if (foreignTotals.isNotEmpty()) {
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(MaterialTheme.spacing.medium),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.foreign_currency_title),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            stringResource(R.string.foreign_currency_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        foreignTotals.forEach { (currency, total) ->
-                            Row(Modifier.fillMaxWidth()) {
-                                Text(currency, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    formatMoney(total, currency),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
         when {
             loading -> item { CenterProgress() }
@@ -1390,6 +1354,9 @@ private fun InsightsScreen(
     var periodLoading by remember { mutableStateOf(false) }
     var periodLoadFailed by remember { mutableStateOf(false) }
     var invalidDateRange by remember { mutableStateOf(false) }
+    var periodRange by remember { mutableStateOf<CalendarDateRange?>(null) }
+    var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
+    var selectedCurrency by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(loading, period, customStart, customEnd, refreshToken) {
         if (loading) return@LaunchedEffect
@@ -1400,12 +1367,14 @@ private fun InsightsScreen(
                 if (customStart.isAfter(customEnd)) {
                     invalidDateRange = true
                     periodLoadFailed = false
+                    periodRange = null
                     return@LaunchedEffect
                 }
                 CalendarDateRanges.inclusiveDates(customStart, customEnd, zone)
             }
         }
         invalidDateRange = false
+        periodRange = range
         periodLoading = true
         periodLoadFailed = false
         try {
@@ -1423,6 +1392,23 @@ private fun InsightsScreen(
         } finally {
             periodLoading = false
         }
+    }
+
+    val periodTransactions = periodRange?.let { range ->
+        data.transactions.filter {
+            it.timestamp >= range.startInclusiveMillis && it.timestamp < range.endExclusiveMillis
+        }
+    }.orEmpty()
+    val foreignCurrencyTotals = periodTransactions
+        .filter { !it.currency.equals("KES", ignoreCase = true) }
+        .groupBy { it.currency.uppercase() }
+        .mapValues { (_, list) -> list.sumOf { it.amountCents + it.feeCents } }
+        .toSortedMap()
+    val selectedRangeLabel = when (period) {
+        InsightsPeriod.CURRENT_MONTH -> stringResource(R.string.month_current)
+        InsightsPeriod.PREVIOUS_MONTH -> stringResource(R.string.month_previous)
+        InsightsPeriod.CUSTOM ->
+            "${formatCalendarDate(customStart)} – ${formatCalendarDate(customEnd)}"
     }
 
     ScreenColumn {
@@ -1476,7 +1462,11 @@ private fun InsightsScreen(
             periodCategorySpending.forEach { category ->
                 val share = if (periodSummary.expenseCents <= 0L) 0f
                     else (category.totalCents.toFloat() / periodSummary.expenseCents).coerceIn(0f, 1f)
-                Column {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clickable { selectedCategoryId = category.categoryId }
+                        .padding(vertical = 4.dp)
+                ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(if (isSwahili()) category.categoryNameSw else category.categoryName)
                         Text(formatMoney(category.totalCents))
@@ -1488,6 +1478,42 @@ private fun InsightsScreen(
                 stringResource(R.string.insight_summary, periodSummary.transactionCount),
                 style = MaterialTheme.typography.bodyMedium
             )
+            if (foreignCurrencyTotals.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.foreign_currency_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Card(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.padding(MaterialTheme.spacing.medium),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.foreign_currency_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        foreignCurrencyTotals.forEach { (currency, total) ->
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable { selectedCurrency = currency }
+                                    .padding(vertical = 6.dp)
+                            ) {
+                                Text(
+                                    currency,
+                                    Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    formatMoney(total, currency),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (!loading) {
             Text(stringResource(R.string.recurring_payments), style = MaterialTheme.typography.titleLarge)
@@ -1519,6 +1545,29 @@ private fun InsightsScreen(
         }
     }
 
+    selectedCategoryId?.let { categoryId ->
+        val category = periodCategorySpending.firstOrNull { it.categoryId == categoryId }
+        ExpenseDetailDialog(
+            title = category?.let { if (isSwahili()) it.categoryNameSw else it.categoryName }
+                ?: stringResource(R.string.spending_by_category),
+            rangeLabel = selectedRangeLabel,
+            transactions = periodTransactions.filter { it.categoryId == categoryId },
+            categories = data.categories,
+            onDismiss = { selectedCategoryId = null }
+        )
+    }
+    selectedCurrency?.let { currency ->
+        ExpenseDetailDialog(
+            title = stringResource(R.string.currency_detail_title, currency),
+            rangeLabel = selectedRangeLabel,
+            transactions = periodTransactions.filter {
+                it.currency.equals(currency, ignoreCase = true)
+            },
+            categories = data.categories,
+            onDismiss = { selectedCurrency = null }
+        )
+    }
+
     datePickerTarget?.let { target ->
         CalendarDatePickerDialog(
             initialDate = if (target == CalendarDateTarget.START) customStart else customEnd,
@@ -1544,6 +1593,65 @@ private fun InsightPeriodButton(
     } else {
         OutlinedButton(onClick, modifier) { Text(label) }
     }
+}
+
+@Composable
+private fun ExpenseDetailDialog(
+    title: String,
+    rangeLabel: String,
+    transactions: List<TransactionEntity>,
+    categories: List<CategoryEntity>,
+    onDismiss: () -> Unit
+) {
+    val ordered = remember(transactions) {
+        transactions.sortedByDescending { it.timestamp }
+    }
+    val totals = remember(ordered) {
+        ordered.groupBy { it.currency.uppercase() }
+            .mapValues { (_, list) -> list.sumOf { it.amountCents + it.feeCents } }
+            .toSortedMap()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title)
+                Text(
+                    rangeLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (totals.isNotEmpty()) {
+                    Text(
+                        totals.entries.joinToString(" · ") { (currency, total) ->
+                            formatMoney(total, currency)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (ordered.isEmpty()) {
+                    Text(stringResource(R.string.detail_empty))
+                } else {
+                    LazyColumn(
+                        Modifier.height(360.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(ordered, key = { it.id }) { transaction ->
+                            TransactionRow(transaction, categories)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
