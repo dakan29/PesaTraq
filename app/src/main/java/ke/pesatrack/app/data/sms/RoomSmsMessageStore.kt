@@ -16,28 +16,59 @@ class RoomSmsMessageStore @Inject constructor(
     override suspend fun process(message: FinancialSms) {
         when (val result = parserPipeline.parse(message.sender, message.body, message.timestamp)) {
             is ParseResult.Ignored -> Unit
-            is ParseResult.Failed -> database.unparsedMessageDao().insert(
-                UnparsedMessageEntity(
+            is ParseResult.Failed -> {
+                val unparsedDao = database.unparsedMessageDao()
+                if (!unparsedDao.exists(message.sender, message.body, message.timestamp)) {
+                    unparsedDao.insert(UnparsedMessageEntity(
                     sender = message.sender,
                     body = message.body,
                     timestamp = message.timestamp,
                     reason = result.reason,
                     resolved = false
-                )
-            )
+                    ))
+                }
+            }
             is ParseResult.Success -> {
                 val transaction = result.transaction
-                val categoryId = matchingCategory(
-                    transaction.counterparty,
-                    database.merchantRuleDao().all()
-                ) ?: defaultCategory(transaction.type)
-                database.transactionDao().insert(
+                val categoryId = transaction.suggestedCategoryId
+                    ?: matchingCategory(transaction.counterparty, database.merchantRuleDao().all())
+                    ?: defaultCategory(transaction.type)
+                val transactionDao = database.transactionDao()
+                // Parser improvements change the dedupe key. Skip a message whose money movement
+                // is already stored so re-importing never doubles earlier bank transactions.
+                if (transaction.source == ke.pesatrack.app.domain.TxSource.BANK &&
+                    transactionDao.sameEvent(
+                        transaction.source,
+                        transaction.type,
+                        transaction.amountCents,
+                        transaction.currency,
+                        transaction.timestamp
+                    ) != null
+                ) return
+                if (transaction.source in codeDedupeSources) {
+                    val code = transaction.code
+                    if (code != null) {
+                        val existing = transactionDao.byCodeType(transaction.source, code, transaction.type)
+                        if (existing != null) {
+                            // Older imports dated Fuliza rows by their repayment due date. Repair
+                            // those timestamps now that the true received time is known.
+                            if (transaction.type in fulizaTypes &&
+                                kotlin.math.abs(existing.timestamp - transaction.timestamp) > DAY_MILLIS
+                            ) {
+                                transactionDao.updateTimestamp(existing.id, transaction.timestamp)
+                            }
+                            return
+                        }
+                    }
+                }
+                transactionDao.insert(
                     TransactionEntity(
                         code = transaction.code,
                         sender = message.sender,
                         source = transaction.source,
                         type = transaction.type,
                         amountCents = transaction.amountCents,
+                        currency = transaction.currency,
                         feeCents = transaction.feeCents,
                         balanceCents = transaction.balanceCents,
                         counterparty = transaction.counterparty,
@@ -56,10 +87,15 @@ class RoomSmsMessageStore @Inject constructor(
     }
 
     private fun dedupeKey(transaction: ke.pesatrack.app.data.parser.ParsedTx): String {
-        transaction.code?.let { return "${transaction.source}|$it" }
+        // Only mobile-money confirmation codes are globally unique. Bank references are often
+        // reused (for example a standing "RENT" reference), so dedupe those by content instead.
+        transaction.code
+            ?.takeIf { transaction.source in codeDedupeSources }
+            ?.let { return "${transaction.source}|${transaction.type.name}|$it" }
         val material = listOf(
             transaction.source.name,
             transaction.type.name,
+            transaction.currency,
             transaction.amountCents.toString(),
             (transaction.timestamp / MINUTE_MILLIS).toString(),
             normalizeCounterparty(transaction.counterparty)
@@ -78,6 +114,7 @@ class RoomSmsMessageStore @Inject constructor(
         TxType.WITHDRAWAL -> 16
         TxType.SENT -> 15
         TxType.PAYBILL, TxType.TILL, TxType.BANK_DEBIT -> 18
+        TxType.FULIZA_DRAW, TxType.LOAN_DRAW -> 27
         else -> 25
     }
 
@@ -86,5 +123,11 @@ class RoomSmsMessageStore @Inject constructor(
 
     private companion object {
         const val MINUTE_MILLIS = 60_000L
+        const val DAY_MILLIS = 86_400_000L
+        val fulizaTypes = setOf(TxType.FULIZA_DRAW, TxType.FULIZA_REPAY)
+        val codeDedupeSources = setOf(
+            ke.pesatrack.app.domain.TxSource.MPESA,
+            ke.pesatrack.app.domain.TxSource.AIRTEL
+        )
     }
 }

@@ -19,7 +19,7 @@ import androidx.room.TypeConverters
         ParserTemplateEntity::class,
         UnparsedMessageEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

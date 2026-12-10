@@ -21,16 +21,27 @@ data class ParsedTx(
     val timestamp: Long,
     val rawBody: String,
     val fulizaDueDate: Long? = null,
-    val originalCode: String? = null
+    val originalCode: String? = null,
+    val suggestedCategoryId: Long? = null,
+    val currency: String = "KES"
 )
 
 fun interface MessageParser {
     fun parse(sender: String, body: String, receivedAt: Long): ParseResult
 }
 
-private val codeRegex = Regex("\\b[A-Z0-9]{10,11}\\b", RegexOption.IGNORE_CASE)
-private val dateTimeRegex = Regex(
-    "(\\d{1,2}/\\d{1,2}/\\d{2,4})\\s+at\\s+(\\d{1,2}:\\d{2}\\s?[AP]M)",
+/**
+ * Bank alerts frequently contain 10 or 11 digit account numbers. Treating those as
+ * transaction codes collapses every alert from the same account into one deduplicated
+ * transaction, so only accept bare codes when they carry a letter or look like a
+ * confirmed M-Pesa code. Labelled references are always accepted.
+ */
+private val confirmedCodeRegex = Regex(
+    """\b(?<code>[A-Z0-9]{10,11})\s+Confirmed\b""",
+    RegexOption.IGNORE_CASE
+)
+private val labelledCodeRegex = Regex(
+    """\b(?:transaction\s+(?:code|id|no\.?)|txn(?:\s+id)?|ref(?:erence)?(?:\s+(?:no\.?|number))?|code)\s*[:#-]?\s*(?<code>[A-Z0-9][A-Z0-9/-]{3,19})""",
     RegexOption.IGNORE_CASE
 )
 internal val amountRegex = Regex(
@@ -38,7 +49,9 @@ internal val amountRegex = Regex(
     RegexOption.IGNORE_CASE
 )
 
-internal fun String.codeOrNull(): String? = codeRegex.find(this)?.value
+internal fun String.codeOrNull(): String? =
+    confirmedCodeRegex.find(this)?.groups?.get("code")?.value
+        ?: labelledCodeRegex.find(this)?.groups?.get("code")?.value
 
 internal fun MatchResult.namedGroup(name: String): String? =
     try {
@@ -47,10 +60,7 @@ internal fun MatchResult.namedGroup(name: String): String? =
         null
     }
 
-internal fun String.dateOr(receivedAt: Long): Long {
-    val match = dateTimeRegex.find(this) ?: return receivedAt
-    return DateParser.parse(match.groupValues[1], match.groupValues[2], receivedAt)
-}
+internal fun String.dateOr(receivedAt: Long): Long = DateParser.parseFromMessage(this, receivedAt)
 
 internal fun String.amountAfter(label: Regex): Long? {
     val match = label.find(this) ?: return null
@@ -74,7 +84,9 @@ internal fun buildTransaction(
     counterparty: String = "",
     reference: String? = null,
     feeCents: Long = 0,
-    fulizaDueDate: Long? = null
+    fulizaDueDate: Long? = null,
+    suggestedCategoryId: Long? = null,
+    currency: String = "KES"
 ): ParsedTx = ParsedTx(
     code = body.codeOrNull(),
     source = sourceFor(sender),
@@ -86,7 +98,9 @@ internal fun buildTransaction(
     reference = reference?.trim()?.takeIf(String::isNotEmpty),
     timestamp = body.dateOr(receivedAt),
     rawBody = body,
-    fulizaDueDate = fulizaDueDate
+    fulizaDueDate = fulizaDueDate,
+    suggestedCategoryId = suggestedCategoryId,
+    currency = currency
 )
 
 internal fun sourceFor(sender: String): TxSource {

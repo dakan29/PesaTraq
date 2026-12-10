@@ -10,15 +10,25 @@ object RecurringDetector {
     private const val MAX_INTERVAL_DAYS = 40
     private const val DAY_MILLIS = 86_400_000L
 
+    /**
+     * "Likely recurring" is intentionally narrow: only subscriptions and utilities
+     * are stable enough to predict. Everyday spending such as groceries or transport
+     * can repeat every month without being a bill worth surfacing.
+     */
+    private val RECURRING_CATEGORY_NAMES = setOf("Subscriptions", "Utilities")
+
+    fun isRecurringCategory(category: CategoryEntity): Boolean =
+        category.kind == CategoryKind.EXPENSE && category.name in RECURRING_CATEGORY_NAMES
+
     fun detect(
         transactions: List<TransactionEntity>,
         categories: List<CategoryEntity>
     ): List<RecurringItemEntity> {
-        val expenseCategories = categories.filter { it.kind == CategoryKind.EXPENSE }
+        val recurringCategories = categories.filter(::isRecurringCategory)
             .mapTo(hashSetOf()) { it.id }
         return transactions.asSequence()
             .filter {
-                !it.hidden && it.duplicateOfId == null && it.categoryId in expenseCategories &&
+                !it.hidden && it.duplicateOfId == null && it.categoryId in recurringCategories &&
                     it.amountCents > 0
             }
             .groupBy { it.counterpartyKey }

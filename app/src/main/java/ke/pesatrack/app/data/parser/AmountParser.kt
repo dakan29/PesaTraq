@@ -9,10 +9,15 @@ object AmountParser {
         RegexOption.IGNORE_CASE
     )
 
+    private val leadingCurrencyRegex = Regex(
+        """^(?:Kshs?|KES|USD|ZAR|EUR|GBP|\$|£|€)\.?\s*""",
+        RegexOption.IGNORE_CASE
+    )
+
     fun parseCents(value: String): Long {
         val numericValue = value.trim()
-            .replaceFirst(Regex("""(?i)^(?:Kshs?|KES)\.?\s*"""), "")
-            .replace(",", "")
+            .replaceFirst(leadingCurrencyRegex, "")
+            .replace(Regex("""[\s,\u00A0]"""), "")
         val amount = numericValue.toBigDecimal()
         return amount.setScale(2, RoundingMode.UNNECESSARY)
             .movePointRight(2)

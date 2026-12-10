@@ -32,12 +32,16 @@ class MpesaParser : MessageParser {
                 DateParser.parseFormatted(it, dateFormatFor(it), receivedAt)
             }
         )
-        val outstanding = groups.value("outstanding")?.let(AmountParser::parseCents)
         val originalCode = groups.value("originalCode")
+        // A Fuliza message reports the outstanding loan, not the M-PESA wallet balance.
+        // Keeping the two separate stops a loan from looking like available cash.
+        // Fuliza alerts carry only the repayment due date, so using the message date as the
+        // transaction time would date every draw wrongly. Keep the true received time instead.
+        val isFuliza = type == TxType.FULIZA_DRAW || type == TxType.FULIZA_REPAY
         return ParseResult.Success(
             tx.copy(
-                balanceCents = outstanding ?: tx.balanceCents,
-                originalCode = originalCode
+                originalCode = originalCode,
+                timestamp = if (isFuliza) receivedAt else tx.timestamp
             )
         )
     }
@@ -94,11 +98,19 @@ class MpesaParser : MessageParser {
                 RegexOption.IGNORE_CASE
             ),
             TxType.FULIZA_DRAW to Regex(
-                """${CODE}Fuliza M-PESA amount is (?<amount>$AMOUNT)\.?\s+(?:Access fee|Interest) charged (?<fee>$AMOUNT)\.?\s+Total Fuliza M-PESA outstanding amount is (?<outstanding>$AMOUNT)\s+due on (?<dueDate>$DATE)""",
+                """(?:$CODE)?Fuliza(?:\s+M-PESA)?\s+amount\s+is\s+(?<amount>$AMOUNT)(?:\.?\s+(?:Access fee|Interest|Fee|Service fee)\s+charged\s+(?<fee>$AMOUNT))?(?:\.?\s+Total\s+Fuliza(?:\s+M-PESA)?\s+outstanding\s+amount\s+is\s+$AMOUNT)?(?:\.?\s+due\s+on\s+(?<dueDate>$DATE))?""",
+                RegexOption.IGNORE_CASE
+            ),
+            TxType.FULIZA_DRAW to Regex(
+                """(?:$CODE)?You have (?:drawn|received)\s+(?<amount>$AMOUNT)\s+from\s+Fuliza(?:\s+M-PESA)?""",
                 RegexOption.IGNORE_CASE
             ),
             TxType.FULIZA_REPAY to Regex(
-                """$CODE(?<amount>$AMOUNT) from your M-PESA has been used to (?:fully |partially )?pay your outstanding Fuliza M-PESA""",
+                """(?:$CODE)?(?<amount>$AMOUNT)\s+(?:from your M-PESA\s+)?(?:has been|was|is)\s+(?:used|deducted)\s+to\s+(?:fully |partially )?(?:pay|repay)\s+(?:your|the)?\s*(?:outstanding\s+)?Fuliza""",
+                RegexOption.IGNORE_CASE
+            ),
+            TxType.FULIZA_REPAY to Regex(
+                """(?:$CODE)?Fuliza(?:\s+M-PESA)?\s+repayment\s+of\s+(?<amount>$AMOUNT)""",
                 RegexOption.IGNORE_CASE
             ),
             TxType.REVERSAL to Regex(

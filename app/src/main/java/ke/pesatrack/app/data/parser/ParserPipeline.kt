@@ -4,11 +4,20 @@ class ParserPipeline(
     private val mpesaParser: MessageParser = MpesaParser(),
     private val airtelParser: MessageParser = AirtelParser(),
     private val bankTemplateParser: MessageParser = BankTemplateParser(),
+    private val bankCardParser: MessageParser = BankCardParser(),
+    private val equityParser: MessageParser = EquityParser(),
     private val genericParser: MessageParser = GenericParser()
 ) {
     fun parse(sender: String, body: String, receivedAt: Long): ParseResult {
         ignoredReason(body)?.let { return ParseResult.Ignored(it) }
-        val parsers = listOf(mpesaParser, airtelParser, bankTemplateParser, genericParser)
+        val parsers = listOf(
+            mpesaParser,
+            airtelParser,
+            bankTemplateParser,
+            bankCardParser,
+            equityParser,
+            genericParser
+        )
         val failures = mutableListOf<String>()
         parsers.forEach { parser ->
             when (val result = parser.parse(sender, body, receivedAt)) {
@@ -23,7 +32,8 @@ class ParserPipeline(
     private fun ignoredReason(body: String): String? = when {
         otpRegex.containsMatchIn(body) -> "One-time password or verification message"
         promotionRegex.containsMatchIn(body) -> "Promotional message"
-        balanceOnlyRegex.containsMatchIn(body) -> "Balance-only enquiry"
+        balanceOnlyRegex.containsMatchIn(body) &&
+            !transactionSignalRegex.containsMatchIn(body) -> "Balance-only enquiry"
         else -> null
     }
 
@@ -38,6 +48,10 @@ class ParserPipeline(
         )
         val balanceOnlyRegex = Regex(
             """\b(?:your balance is|balance enquiry|available balance is)\b""",
+            RegexOption.IGNORE_CASE
+        )
+        val transactionSignalRegex = Regex(
+            """\b(?:credited|debited|received|sent|paid|transferred|withdrawn|withdrawal|deposited|purchase[ds]?|spent|airtime|loan|disbursed|repaid|refund(?:ed)?)\b""",
             RegexOption.IGNORE_CASE
         )
     }

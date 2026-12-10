@@ -42,6 +42,14 @@ interface UnparsedMessageDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(message: UnparsedMessageEntity): Long
 
+    @Query(
+        """SELECT EXISTS(
+               SELECT 1 FROM unparsed_messages
+               WHERE sender = :sender AND body = :body AND timestamp = :timestamp
+           )"""
+    )
+    suspend fun exists(sender: String, body: String, timestamp: Long): Boolean
+
     @Query("SELECT * FROM unparsed_messages WHERE resolved = 0 ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
     suspend fun unresolved(limit: Int, offset: Int): List<UnparsedMessageEntity>
 

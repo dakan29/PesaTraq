@@ -82,14 +82,28 @@ class ContentSmsReader @Inject constructor(
     }
 
     private suspend fun selection(afterDate: Long?): Selection {
-        val senders = senderAllowlist.senders().map(String::uppercase).sorted()
+        val senders = expandKnownSenderAliases(senderAllowlist.senders()).sorted()
         if (senders.isEmpty()) return Selection(emptyList(), "0", emptyArray())
-        val senderClauses = List(senders.size) { "?" }.joinToString(",")
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        senders.forEach { sender ->
+            val compact = sender.compactForMatching()
+            if (compact.isEmpty()) return@forEach
+            if (compact.length >= PREFIX_MATCH_MIN_LENGTH) {
+                clauses += "($COMPACT_ADDRESS = ? OR $COMPACT_ADDRESS LIKE ?)"
+                args += compact
+                args += "$compact%"
+            } else {
+                clauses += "$COMPACT_ADDRESS = ?"
+                args += compact
+            }
+        }
+        if (clauses.isEmpty()) return Selection(emptyList(), "0", emptyArray())
         val dateClause = if (afterDate == null) "" else " AND date >= ?"
-        val args = senders + listOfNotNull(afterDate?.toString())
+        afterDate?.let { args += it.toString() }
         return Selection(
             senders = senders,
-            sql = "UPPER(TRIM(address)) IN ($senderClauses)$dateClause",
+            sql = "(${clauses.joinToString(" OR ")})$dateClause",
             args = args.toTypedArray()
         )
     }
@@ -101,6 +115,12 @@ class ContentSmsReader @Inject constructor(
     )
 
     private companion object {
+        const val PREFIX_MATCH_MIN_LENGTH = 4
+        const val COMPACT_ADDRESS =
+            "REPLACE(REPLACE(REPLACE(REPLACE(UPPER(TRIM(address)), ' ', ''), '-', ''), '.', ''), '&', '')"
         val INBOX_URI: Uri = Uri.parse("content://sms/inbox")
+
+        fun String.compactForMatching(): String =
+            uppercase().replace(Regex("[^A-Z0-9]"), "")
     }
 }

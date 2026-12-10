@@ -3,9 +3,14 @@ package ke.pesatrack.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import ke.pesatrack.app.data.db.AppDatabase
+import ke.pesatrack.app.data.settings.ThemeState
 import ke.pesatrack.app.data.sms.SenderAllowlist
 import ke.pesatrack.app.data.sms.BudgetNotifications
 import ke.pesatrack.app.data.sms.SmsMessageStore
@@ -26,8 +31,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            PesaTrackTheme {
-                PesaTrackRoot(database, smsReader, smsMessageStore, senderAllowlist, budgetNotifications, importState)
+            val themeState = remember { ThemeState(applicationContext) }
+            val darkOverride by themeState.darkMode.collectAsState(initial = null)
+            val darkTheme = darkOverride ?: isSystemInDarkTheme()
+            PesaTrackTheme(darkTheme = darkTheme) {
+                PesaTrackRoot(
+                    database,
+                    smsReader,
+                    smsMessageStore,
+                    senderAllowlist,
+                    budgetNotifications,
+                    importState,
+                    themeState = themeState,
+                    darkTheme = darkTheme
+                )
             }
         }
     }

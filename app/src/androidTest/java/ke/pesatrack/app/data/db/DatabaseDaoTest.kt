@@ -1,11 +1,14 @@
 package ke.pesatrack.app.data.db
 
+import java.time.LocalDate
+import java.time.ZoneId
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.content.Context
 import kotlinx.coroutines.runBlocking
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import ke.pesatrack.app.domain.CalendarDateRanges
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -89,19 +92,76 @@ class DatabaseDaoTest {
         assertTrue(edited.userEdited)
     }
 
+    @Test
+    fun applyCategoryForCounterpartyUpdatesOnlyMatchingUneditedRows() = runBlocking {
+        val dao = database.transactionDao()
+        val matchingFirst = dao.insert(transaction("merchant-1", counterpartyKey = "SAME MERCHANT"))
+        val matchingEdited = dao.insert(
+            transaction("merchant-2", counterpartyKey = "SAME MERCHANT").copy(userEdited = true)
+        )
+        val otherSender = dao.insert(transaction("merchant-3", counterpartyKey = "OTHER MERCHANT"))
+
+        assertEquals(1, dao.updateCategoryForCounterparty("SAME MERCHANT", 3))
+
+        val transactions = dao.allVisible().associateBy { it.id }
+        assertEquals(3L, transactions[matchingFirst]?.categoryId)
+        assertEquals(1L, transactions[matchingEdited]?.categoryId)
+        assertEquals(1L, transactions[otherSender]?.categoryId)
+        assertTrue(transactions[matchingEdited]?.userEdited == true)
+    }
+
+    @Test
+    fun allVisibleReturnsTransactionsAcrossDifferentYears() = runBlocking {
+        val dao = database.transactionDao()
+        dao.insert(transaction("old", timestamp = 1_577_836_800_000L))
+        dao.insert(transaction("recent", timestamp = 1_798_761_600_000L))
+
+        assertEquals(
+            listOf("recent", "old"),
+            dao.allVisible().map { it.dedupeKey }
+        )
+    }
+
+    @Test
+    fun customInsightsRangeIncludesBothDatesAcrossMonths() = runBlocking {
+        val dao = database.transactionDao()
+        val range = CalendarDateRanges.inclusiveDates(
+            LocalDate.of(2026, 10, 25),
+            LocalDate.of(2026, 11, 3),
+            ZoneId.of("Africa/Nairobi")
+        )
+        val endOfSelectedRange = range.endExclusiveMillis - 1
+        dao.insert(transaction("before", category = 19, amount = 100_000, timestamp = range.startInclusiveMillis - 1))
+        dao.insert(transaction("income-start", category = 19, amount = 10_000, timestamp = range.startInclusiveMillis))
+        dao.insert(transaction("gift-end", category = 28, amount = 2_500, timestamp = endOfSelectedRange))
+        dao.insert(transaction("loan-transfer", category = 27, amount = 50_000, timestamp = endOfSelectedRange))
+        dao.insert(transaction("after", category = 28, amount = 99_000, timestamp = range.endExclusiveMillis))
+
+        val totals = dao.summary(range.startInclusiveMillis, range.endExclusiveMillis)
+        assertEquals(10_000L, totals.incomeCents)
+        assertEquals(2_500L, totals.expenseCents)
+        assertEquals(3, totals.transactionCount)
+        assertEquals(
+            listOf(2_500L),
+            dao.expenseTotalsByCategory(range.startInclusiveMillis, range.endExclusiveMillis)
+                .map { it.totalCents }
+        )
+    }
+
     private fun transaction(
         key: String,
         timestamp: Long = 100,
         category: Long = 1,
         amount: Long = 100,
-        hidden: Boolean = false
+        hidden: Boolean = false,
+        counterpartyKey: String = "TEST MERCHANT"
     ) = TransactionEntity(
         sender = "MPESA",
         source = ke.pesatrack.app.domain.TxSource.MPESA,
         type = ke.pesatrack.app.domain.TxType.SENT,
         amountCents = amount,
         counterparty = "Test Merchant",
-        counterpartyKey = "TEST MERCHANT",
+        counterpartyKey = counterpartyKey,
         categoryId = category,
         timestamp = timestamp,
         rawBody = "test message",

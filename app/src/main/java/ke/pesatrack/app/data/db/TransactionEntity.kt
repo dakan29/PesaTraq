@@ -37,7 +37,13 @@ data class TransactionEntity(
     val duplicateOfId: Long? = null,
     val userEdited: Boolean = false,
     val hidden: Boolean = false,
-    val createdAt: Long
+    val createdAt: Long,
+    /**
+     * ISO-ish currency code for the amount. Almost every alert is KES, but bank card
+     * authorisations can be in USD, ZAR, EUR or GBP. Keeping the code lets the UI show
+     * each transaction in its own currency instead of mislabelling it as shillings.
+     */
+    val currency: String = "KES"
 )
 
 data class CategoryTotal(

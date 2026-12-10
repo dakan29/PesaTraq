@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -10,16 +12,35 @@ android {
     namespace = "ke.pesatrack.app"
     compileSdk = 35
 
-    val releaseStoreFile = providers.environmentVariable("PESATRAQ_RELEASE_STORE_FILE").orNull
-    val releaseStorePassword = providers.environmentVariable("PESATRAQ_RELEASE_STORE_PASSWORD").orNull
-    val releaseKeyAlias = providers.environmentVariable("PESATRAQ_RELEASE_KEY_ALIAS").orNull
-    val releaseKeyPassword = providers.environmentVariable("PESATRAQ_RELEASE_KEY_PASSWORD").orNull
+    val signingPropertiesFile = rootProject.file("local.properties")
+    val signingProperties = Properties().apply {
+        if (signingPropertiesFile.isFile) {
+            signingPropertiesFile.inputStream().use { load(it) }
+        }
+    }
+    fun signingValue(name: String): String? =
+        providers.environmentVariable(name).orNull?.takeIf(String::isNotBlank)
+            ?: signingProperties.getProperty(name)?.takeIf(String::isNotBlank)
+
+    val releaseStoreFile = signingValue("PESATRAQ_RELEASE_STORE_FILE")
+    val releaseStorePassword = signingValue("PESATRAQ_RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = signingValue("PESATRAQ_RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = signingValue("PESATRAQ_RELEASE_KEY_PASSWORD")
+    val signingValues = listOf(
+        releaseStoreFile,
+        releaseStorePassword,
+        releaseKeyAlias,
+        releaseKeyPassword
+    )
     val configuredSigning = listOf(
         releaseStoreFile,
         releaseStorePassword,
         releaseKeyAlias,
         releaseKeyPassword
     ).all { !it.isNullOrBlank() }
+    require(configuredSigning || signingValues.all { it.isNullOrBlank() }) {
+        "Release signing is partially configured. Set all PESATRAQ_RELEASE_* values in local.properties or the environment."
+    }
 
     if (configuredSigning) {
         signingConfigs {
@@ -64,7 +85,12 @@ android {
             if (configuredSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

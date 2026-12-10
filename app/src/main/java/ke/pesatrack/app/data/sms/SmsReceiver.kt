@@ -18,7 +18,7 @@ import ke.pesatrack.app.di.SmsWorkerDependencies
 
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent == null) return
+        if (intent?.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isEmpty()) return
         val sender = messages.first().displayOriginatingAddress ?: return

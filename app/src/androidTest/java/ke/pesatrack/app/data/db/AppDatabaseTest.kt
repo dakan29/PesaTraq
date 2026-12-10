@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ke.pesatrack.app.domain.TxSource
 import ke.pesatrack.app.domain.TxType
+import ke.pesatrack.app.domain.CategoryKind
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,6 +45,32 @@ class AppDatabaseTest {
         assertEquals(DefaultSeedData.rules.size, rules.size)
         assertEquals("Groceries", categories.first().name)
         assertTrue(rules.any { it.pattern == "NAIVAS" })
+        assertEquals(CategoryKind.TRANSFER, categories.single { it.name == "Loan to" }.kind)
+        assertEquals(CategoryKind.TRANSFER, categories.single { it.name == "Loan from" }.kind)
+        assertEquals(CategoryKind.EXPENSE, categories.single { it.name == "Gift to" }.kind)
+        assertEquals(CategoryKind.INCOME, categories.single { it.name == "Gift from" }.kind)
+    }
+
+    @Test
+    fun addsNewDefaultCategoriesWhenOpeningAnExistingDatabase() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val databaseName = "category-seed-upgrade-test.db"
+        val existing = Room.databaseBuilder(context, AppDatabase::class.java, databaseName).build()
+        existing.categoryDao().insertAll(DefaultSeedData.categories.take(25))
+        existing.close()
+
+        val upgraded = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
+            .addCallback(SeedDatabaseCallback())
+            .build()
+        try {
+            val categories = upgraded.categoryDao().all()
+            assertEquals(29, categories.size)
+            assertTrue(categories.any { it.name == "Loan to" })
+            assertTrue(categories.any { it.name == "Gift from" })
+        } finally {
+            upgraded.close()
+            context.deleteDatabase(databaseName)
+        }
     }
 
     @Test

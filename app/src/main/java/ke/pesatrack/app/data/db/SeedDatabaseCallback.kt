@@ -7,6 +7,24 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 class SeedDatabaseCallback : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
         super.onCreate(db)
+        insertCategories(db)
+        DefaultSeedData.rules.forEach { rule ->
+            db.insert("merchant_rules", 4, ContentValues().apply {
+                put("pattern", rule.pattern)
+                put("matchType", rule.matchType.name)
+                put("categoryId", rule.categoryId)
+                put("origin", rule.origin.name)
+                put("priority", rule.priority)
+            })
+        }
+    }
+
+    override fun onOpen(db: SupportSQLiteDatabase) {
+        super.onOpen(db)
+        insertCategories(db)
+    }
+
+    private fun insertCategories(db: SupportSQLiteDatabase) {
         DefaultSeedData.categories.forEach { category ->
             db.insert("categories", 4, ContentValues().apply {
                 put("id", category.id)
@@ -17,15 +35,6 @@ class SeedDatabaseCallback : RoomDatabase.Callback() {
                 put("kind", category.kind.name)
                 put("isDefault", category.isDefault)
                 put("sortOrder", category.sortOrder)
-            })
-        }
-        DefaultSeedData.rules.forEach { rule ->
-            db.insert("merchant_rules", 4, ContentValues().apply {
-                put("pattern", rule.pattern)
-                put("matchType", rule.matchType.name)
-                put("categoryId", rule.categoryId)
-                put("origin", rule.origin.name)
-                put("priority", rule.priority)
             })
         }
     }

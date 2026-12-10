@@ -32,7 +32,7 @@ data class BackupSnapshot(
 )
 
 object EncryptedTransactionBackup {
-    private const val VERSION = 2
+    private const val VERSION = 3
     private const val SALT_SIZE = 16
     private const val IV_SIZE = 12
     private const val TAG_BITS = 128
@@ -110,7 +110,7 @@ object EncryptedTransactionBackup {
             val magic = ByteArray(MAGIC.size).also(data::readFully)
             require(magic.contentEquals(MAGIC)) { "This is not a PesaTraQ backup" }
             val version = data.readInt()
-            require(version == 1 || version == VERSION) { "This backup version is not supported" }
+            require(version in 1..VERSION) { "This backup version is not supported" }
             val salt = ByteArray(SALT_SIZE).also(data::readFully)
             val iv = ByteArray(IV_SIZE).also(data::readFully)
             val encrypted = ByteArray(data.available()).also(data::readFully)
@@ -123,7 +123,7 @@ object EncryptedTransactionBackup {
                 DataInputStream(ByteArrayInputStream(plaintext)).use { payload ->
                     val count = payload.readInt()
                     require(count in 0..MAX_TRANSACTIONS) { "Backup transaction count is invalid" }
-                    val transactions = List(count) { payload.readTransaction() }
+                    val transactions = List(count) { payload.readTransaction(version) }
                     if (version == 1) {
                         require(payload.available() == 0) { "Backup contains invalid trailing data" }
                         return BackupSnapshot(transactions = transactions)
@@ -196,9 +196,11 @@ object EncryptedTransactionBackup {
         writeBoolean(transaction.hidden)
         writeBoolean(transaction.userEdited)
         writeLong(transaction.createdAt)
+        // Version 3 and later record the currency. Older backups default to KES.
+        writeString(transaction.currency)
     }
 
-    private fun DataInputStream.readTransaction() = TransactionEntity(
+    private fun DataInputStream.readTransaction(version: Int) = TransactionEntity(
         code = readNullableString(),
         sender = readString(),
         source = enumValueOf<TxSource>(readString()),
@@ -217,7 +219,8 @@ object EncryptedTransactionBackup {
         dedupeKey = readString(),
         hidden = readBoolean(),
         userEdited = readBoolean(),
-        createdAt = readLong()
+        createdAt = readLong(),
+        currency = if (version >= 3) readString() else "KES"
     )
 
     private fun DataOutputStream.writeString(value: String) {

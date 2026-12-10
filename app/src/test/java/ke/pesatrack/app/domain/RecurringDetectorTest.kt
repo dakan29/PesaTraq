@@ -40,6 +40,16 @@ class RecurringDetectorTest {
         assertTrue(RecurringDetector.detect(transactions, listOf(incomeCategory())).isEmpty())
     }
 
+    @Test
+    fun ignoresCategoriesOutsideSubscriptionsAndUtilities() {
+        val transactions = listOf(1L, 31L, 61L).mapIndexed { index, day ->
+            transaction(index.toString(), day * DAY, categoryId = 1)
+        }
+        val groceries = expenseCategory().copy(id = 1, name = "Groceries", nameSw = "Vyakula")
+
+        assertTrue(RecurringDetector.detect(transactions, listOf(groceries)).isEmpty())
+    }
+
     private fun transaction(
         key: String,
         timestamp: Long,

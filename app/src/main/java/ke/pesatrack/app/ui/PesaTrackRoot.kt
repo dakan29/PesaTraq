@@ -5,8 +5,10 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -16,20 +18,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,20 +55,24 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
@@ -71,8 +86,13 @@ import androidx.navigation.compose.rememberNavController
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +113,7 @@ import ke.pesatrack.app.data.db.GoalContributionEntity
 import ke.pesatrack.app.data.db.TransactionEntity
 import ke.pesatrack.app.domain.MatchType
 import ke.pesatrack.app.domain.RuleOrigin
+import ke.pesatrack.app.data.settings.ThemeState
 import ke.pesatrack.app.data.sms.SenderAllowlist
 import ke.pesatrack.app.data.sms.BudgetNotifications
 import ke.pesatrack.app.data.sms.OnboardingState
@@ -101,13 +122,20 @@ import ke.pesatrack.app.data.sms.SmsMessageStore
 import ke.pesatrack.app.data.sms.SmsReader
 import ke.pesatrack.app.data.sms.ImportState
 import ke.pesatrack.app.domain.CategoryKind
+import ke.pesatrack.app.domain.CalendarDateRanges
 import ke.pesatrack.app.domain.RecurringDetector
+import ke.pesatrack.app.domain.TxSource
+import ke.pesatrack.app.domain.TxType
+import ke.pesatrack.app.domain.WalletBalance
+import ke.pesatrack.app.domain.WalletSnapshot
 import ke.pesatrack.app.ui.theme.spacing
+import java.util.UUID
 
 private data class Tab(
     val route: String,
     val label: Int,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val navLabel: Int = label
 )
 
 private data class HomeData(
@@ -117,9 +145,21 @@ private data class HomeData(
     val categorySpending: List<CategorySpend> = emptyList(),
     val budgets: List<BudgetEntity> = emptyList(),
     val goals: List<SavingsGoalEntity> = emptyList(),
-    val recurring: List<RecurringItemEntity> = emptyList()
+    val recurring: List<RecurringItemEntity> = emptyList(),
+    val wallet: WalletSnapshot = WalletSnapshot()
 ) {
     val expensesByCategory = categorySpending.associate { it.categoryId to it.totalCents }
+}
+
+private enum class InsightsPeriod {
+    CURRENT_MONTH,
+    PREVIOUS_MONTH,
+    CUSTOM
+}
+
+private enum class CalendarDateTarget {
+    START,
+    END
 }
 
 @Composable
@@ -129,12 +169,14 @@ fun PesaTrackRoot(
     smsMessageStore: SmsMessageStore,
     senderAllowlist: SenderAllowlist,
     budgetNotifications: BudgetNotifications,
-    importState: ImportState
+    importState: ImportState,
+    themeState: ThemeState,
+    darkTheme: Boolean
 ) {
     val navController = rememberNavController()
     val tabs = listOf(
         Tab("home", R.string.tab_home, Icons.Default.Home),
-        Tab("transactions", R.string.tab_transactions, Icons.Default.SwapHoriz),
+        Tab("transactions", R.string.tab_transactions, Icons.Default.SwapHoriz, R.string.tab_activity),
         Tab("budgets", R.string.tab_budgets, Icons.Default.AccountBalanceWallet),
         Tab("insights", R.string.tab_insights, Icons.Default.Analytics),
         Tab("settings", R.string.tab_settings, Icons.Default.Settings)
@@ -145,7 +187,9 @@ fun PesaTrackRoot(
     var data by remember { mutableStateOf(HomeData()) }
     var loading by remember { mutableStateOf(true) }
     var importing by remember { mutableStateOf(false) }
-    var refreshToken by remember { mutableStateOf(0) }
+    var importProcessed by remember { mutableIntStateOf(0) }
+    var importTotal by remember { mutableIntStateOf(0) }
+    var refreshToken by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val onboardingState = remember(context) { OnboardingState(context) }
     var onboardingComplete by remember { mutableStateOf<Boolean?>(null) }
@@ -164,6 +208,11 @@ fun PesaTrackRoot(
                 val existing = database.recurringItemDao().byCounterpartyKey(detected.counterpartyKey)
                 database.recurringItemDao().save(detected.copy(id = existing?.id ?: 0))
             }
+            // Stored items may predate the narrower Subscriptions/Utilities rule, so
+            // filter them here as well as during detection.
+            val recurringCategoryIds = categories
+                .filter { RecurringDetector.isRecurringCategory(it) }
+                .mapTo(hashSetOf()) { it.id }
             data = HomeData(
                 transactions = transactions,
                 categories = categories,
@@ -172,6 +221,8 @@ fun PesaTrackRoot(
                 budgets = database.budgetDao().all(),
                 goals = database.savingsGoalDao().all(),
                 recurring = database.recurringItemDao().active()
+                    .filter { it.categoryId in recurringCategoryIds },
+                wallet = WalletBalance.compute(transactions)
             )
         } catch (error: Exception) {
             Log.e("PesaTrack", "Failed to load dashboard data", error)
@@ -185,10 +236,16 @@ fun PesaTrackRoot(
         if (importing) return
         scope.launch {
             importing = true
+            importProcessed = 0
+            importTotal = 0
             try {
-                val summary = SmsImportCoordinator(smsReader, smsMessageStore).import(
-                    afterDate = importState.lastImportedSmsDate()
-                )
+                val summary = SmsImportCoordinator(smsReader, smsMessageStore).import(afterDate = null) {
+                        processed, total ->
+                    withContext(Dispatchers.Main) {
+                        importProcessed = processed
+                        importTotal = total
+                    }
+                }
                 summary.latestMessageDate?.let { importState.saveLastImportedSmsDate(it) }
                 refreshToken++
                 try {
@@ -258,7 +315,15 @@ fun PesaTrackRoot(
                             }
                         },
                         icon = { Icon(tab.icon, contentDescription = stringResource(tab.label)) },
-                        label = { Text(stringResource(tab.label)) }
+                        label = {
+                            Text(
+                                stringResource(tab.navLabel),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                     )
                 }
             }
@@ -270,7 +335,14 @@ fun PesaTrackRoot(
             modifier = Modifier.padding(padding)
         ) {
             composable("home") {
-                HomeScreen(data, loading, ::requestSmsImport) {
+                HomeScreen(
+                    data = data,
+                    loading = loading,
+                    importing = importing,
+                    importProcessed = importProcessed,
+                    importTotal = importTotal,
+                    onImport = ::requestSmsImport
+                ) {
                     navController.navigate("transactions")
                 }
             }
@@ -281,11 +353,17 @@ fun PesaTrackRoot(
                 BudgetsScreen(data, loading, database, snackbar) { refreshToken++ }
             }
             composable("insights") {
-                InsightsScreen(data, loading)
+                InsightsScreen(data, loading, database, refreshToken)
             }
             composable("settings") {
                 SettingsScreen(
                     importing = importing,
+                    importProcessed = importProcessed,
+                    importTotal = importTotal,
+                    darkTheme = darkTheme,
+                    onDarkThemeChange = { enabled ->
+                        scope.launch { themeState.setDarkMode(enabled) }
+                    },
                     senderAllowlist = senderAllowlist,
                     budgetNotifications = budgetNotifications,
                     database = database,
@@ -298,13 +376,39 @@ fun PesaTrackRoot(
 }
 
 @Composable
-private fun HomeScreen(data: HomeData, loading: Boolean, onImport: () -> Unit, onTransactions: () -> Unit) {
+private fun HomeScreen(
+    data: HomeData,
+    loading: Boolean,
+    importing: Boolean,
+    importProcessed: Int,
+    importTotal: Int,
+    onImport: () -> Unit,
+    onTransactions: () -> Unit
+) {
     ScreenColumn {
-        Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.month_current), style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_pesatraq_logo),
+                contentDescription = stringResource(R.string.app_name),
+                modifier = Modifier.size(44.dp),
+                tint = Color.Unspecified
+            )
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text(
+                    stringResource(R.string.home_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    stringResource(R.string.month_current),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         if (loading) {
             CenterProgress()
-        } else if (data.summary.transactionCount == 0) {
+        } else if (data.summary.transactionCount == 0 && !data.wallet.hasData) {
             Card {
                 Column(Modifier.padding(MaterialTheme.spacing.large)) {
                     Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge)
@@ -315,31 +419,225 @@ private fun HomeScreen(data: HomeData, loading: Boolean, onImport: () -> Unit, o
                 }
             }
         } else {
+            WalletCard(data.wallet)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SummaryCard(stringResource(R.string.income), data.summary.incomeCents, Modifier.weight(1f))
-                SummaryCard(stringResource(R.string.expenses), data.summary.expenseCents, Modifier.weight(1f))
+                SummaryTile(
+                    title = stringResource(R.string.income),
+                    cents = data.summary.incomeCents,
+                    icon = Icons.Default.ArrowDownward,
+                    positive = true,
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryTile(
+                    title = stringResource(R.string.expenses),
+                    cents = data.summary.expenseCents,
+                    icon = Icons.Default.ArrowUpward,
+                    positive = false,
+                    modifier = Modifier.weight(1f)
+                )
             }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.net_this_month), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        formatMoney(data.summary.incomeCents - data.summary.expenseCents),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(stringResource(R.string.transactions_count, data.summary.transactionCount))
+            NetCard(data.summary)
+            val topSpending = data.categorySpending.take(3)
+            if (topSpending.isNotEmpty()) {
+                Text(stringResource(R.string.top_spending), style = MaterialTheme.typography.titleLarge)
+                TopSpendingCard(topSpending, data.summary.expenseCents)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.recent_transactions),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onTransactions) {
+                    Text(stringResource(R.string.view_all_transactions))
                 }
             }
-            Text(stringResource(R.string.recent_transactions), style = MaterialTheme.typography.titleLarge)
             data.transactions.take(5).forEach { transaction ->
                 TransactionRow(transaction, data.categories)
             }
-            OutlinedButton(onClick = onTransactions, Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.view_all_transactions))
+        }
+        OutlinedButton(onClick = onImport, Modifier.fillMaxWidth(), enabled = !loading && !importing) {
+            if (importing) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text(stringResource(R.string.importing), Modifier.padding(start = 8.dp))
+            } else {
+                Text(stringResource(R.string.import_sms))
             }
         }
-        OutlinedButton(onClick = onImport, Modifier.fillMaxWidth(), enabled = !loading) {
-            Text(stringResource(R.string.import_sms))
+        ImportProgress(importing, importProcessed, importTotal)
+    }
+}
+
+@Composable
+private fun ImportProgress(importing: Boolean, processed: Int, total: Int) {
+    if (!importing) return
+    val fraction = if (total > 0) (processed.toFloat() / total).coerceIn(0f, 1f) else 0f
+    Column(Modifier.fillMaxWidth()) {
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.fillMaxWidth().height(6.dp)
+        )
+        Text(
+            if (total > 0) {
+                stringResource(R.string.import_progress, processed, total)
+            } else {
+                stringResource(R.string.importing)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+    }
+}
+
+@Composable
+private fun WalletCard(wallet: WalletSnapshot) {
+    if (!wallet.hasData) return
+    val net = wallet.netPositionCents ?: return
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        )
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, Modifier.size(20.dp))
+                Text(
+                    stringResource(R.string.wallet_title),
+                    Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
+            Text(
+                formatMoney(net),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                stringResource(R.string.wallet_net),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+            )
+            HorizontalDivider(
+                Modifier.padding(vertical = 10.dp),
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f)
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                WalletStat(stringResource(R.string.wallet_balance), wallet.mpesaBalanceCents)
+                if (wallet.fulizaOwedCents > 0L) {
+                    WalletStat(stringResource(R.string.fuliza_owed), wallet.fulizaOwedCents)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WalletStat(label: String, cents: Long?) {
+    Column {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+        )
+        Text(
+            cents?.let(::formatMoney) ?: "—",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun SummaryTile(
+    title: String,
+    cents: Long,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    positive: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val accent = if (positive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    Card(modifier) {
+        Column(Modifier.padding(MaterialTheme.spacing.medium)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                Text(
+                    title,
+                    Modifier.padding(start = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                formatMoney(cents),
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = accent
+            )
+        }
+    }
+}
+
+@Composable
+private fun NetCard(summary: PeriodSummary) {
+    val net = summary.incomeCents - summary.expenseCents
+    Card(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(MaterialTheme.spacing.medium).fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.net_this_month), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.transactions_count, summary.transactionCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                formatMoney(net),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (net < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopSpendingCard(spending: List<CategorySpend>, totalCents: Long) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(MaterialTheme.spacing.medium), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            spending.forEach { item ->
+                val color = categoryColor(item.colorHex)
+                Column {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            if (isSwahili()) item.categoryNameSw else item.categoryName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            formatMoney(item.totalCents),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = {
+                            if (totalCents <= 0L) 0f
+                            else (item.totalCents.toFloat() / totalCents).coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp),
+                        color = color,
+                        trackColor = color.copy(alpha = 0.16f)
+                    )
+                }
+            }
         }
     }
 }
@@ -387,27 +685,89 @@ private fun TransactionsScreen(
     onChanged: () -> Unit
 ) {
     var selected by remember { mutableStateOf<TransactionEntity?>(null) }
+    var pendingCategoryChange by remember {
+        mutableStateOf<Pair<TransactionEntity, CategoryEntity>?>(null)
+    }
     var search by remember { mutableStateOf("") }
+    var showAddExpense by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val visibleTransactions = data.transactions.filter {
         search.isBlank() || it.counterparty.contains(search, ignoreCase = true) ||
             it.note.contains(search, ignoreCase = true) ||
             it.reference.orEmpty().contains(search, ignoreCase = true)
     }
-    ScreenColumn {
-        Text(stringResource(R.string.tab_transactions), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.month_current), style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            label = { Text(stringResource(R.string.search_transactions)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-        if (loading) CenterProgress()
-        else if (data.transactions.isEmpty()) Text(stringResource(R.string.transactions_empty_title))
-        else if (visibleTransactions.isEmpty()) Text(stringResource(R.string.no_matching_transactions))
-        else visibleTransactions.forEach { transaction ->
-            TransactionRow(transaction, data.categories, Modifier.clickable { selected = transaction })
+    // Foreign-currency bank card spending is kept out of the shilling totals, so show it
+    // separately here where it can be read in its own currency.
+    val foreignTotals = data.transactions
+        .filter { !it.currency.equals("KES", ignoreCase = true) }
+        .groupBy { it.currency.uppercase() }
+        .mapValues { (_, list) -> list.sumOf { it.amountCents + it.feeCents } }
+        .toSortedMap()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)
+    ) {
+        item {
+            Text(stringResource(R.string.tab_transactions), style = MaterialTheme.typography.headlineMedium)
+        }
+        item {
+            Text(stringResource(R.string.all_transactions), style = MaterialTheme.typography.titleMedium)
+        }
+        item {
+            Button(onClick = { showAddExpense = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.add_expense))
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                label = { Text(stringResource(R.string.search_transactions)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        }
+        if (foreignTotals.isNotEmpty()) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.padding(MaterialTheme.spacing.medium),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.foreign_currency_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            stringResource(R.string.foreign_currency_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        foreignTotals.forEach { (currency, total) ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(currency, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    formatMoney(total, currency),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        when {
+            loading -> item { CenterProgress() }
+            data.transactions.isEmpty() -> item { Text(stringResource(R.string.transactions_empty_title)) }
+            visibleTransactions.isEmpty() -> item { Text(stringResource(R.string.no_matching_transactions)) }
+            else -> items(visibleTransactions, key = { it.id }) { transaction ->
+                TransactionRow(
+                    transaction,
+                    data.categories,
+                    Modifier.clickable { selected = transaction }
+                )
+            }
         }
     }
     selected?.let { transaction ->
@@ -416,31 +776,8 @@ private fun TransactionsScreen(
             categories = data.categories,
             onDismiss = { selected = null },
             onSelect = { category ->
-                scope.launch {
-                    try {
-                        database.transactionDao().updateCategory(transaction.id, category.id)
-                        val learnedPattern = transaction.counterparty.trim()
-                            .uppercase()
-                            .replace(Regex("[^A-Z0-9]+"), " ")
-                            .trim()
-                        if (learnedPattern.isNotEmpty()) {
-                            database.merchantRuleDao().save(
-                                MerchantRuleEntity(
-                                    pattern = learnedPattern,
-                                    matchType = MatchType.EXACT,
-                                    categoryId = category.id,
-                                    origin = RuleOrigin.LEARNED,
-                                    priority = 100
-                                )
-                            )
-                        }
-                        selected = null
-                        onChanged()
-                    } catch (error: Exception) {
-                        Log.e("PesaTrack", "Could not update transaction category", error)
-                        snackbar.showSnackbar(error.localizedMessage ?: "Could not update category")
-                    }
-                }
+                pendingCategoryChange = transaction to category
+                selected = null
             },
             onHide = {
                 scope.launch {
@@ -453,6 +790,231 @@ private fun TransactionsScreen(
                         snackbar.showSnackbar(error.localizedMessage ?: "Could not hide transaction")
                     }
                 }
+            }
+        )
+    }
+    pendingCategoryChange?.let { (transaction, category) ->
+        ApplyCategoryDialog(
+            counterparty = transaction.counterparty,
+            onDismiss = { pendingCategoryChange = null },
+            onApply = { applyToSimilar ->
+                scope.launch {
+                    try {
+                        database.withTransaction {
+                            if (applyToSimilar) {
+                                val counterpartyKey = transaction.counterpartyKey.trim()
+                                    .uppercase()
+                                    .replace(Regex("\\s+"), " ")
+                                if (counterpartyKey.isNotEmpty()) {
+                                    database.merchantRuleDao().save(
+                                        MerchantRuleEntity(
+                                            pattern = counterpartyKey,
+                                            matchType = MatchType.EXACT,
+                                            categoryId = category.id,
+                                            origin = RuleOrigin.LEARNED,
+                                            priority = 100
+                                        )
+                                    )
+                                    database.transactionDao().updateCategoryForCounterparty(
+                                        counterpartyKey,
+                                        category.id
+                                    )
+                                }
+                            }
+                            database.transactionDao().updateCategory(transaction.id, category.id)
+                        }
+                        pendingCategoryChange = null
+                        onChanged()
+                    } catch (error: Exception) {
+                        Log.e("PesaTrack", "Could not update transaction category", error)
+                        snackbar.showSnackbar(error.localizedMessage ?: "Could not update category")
+                    }
+                }
+            }
+        )
+    }
+    if (showAddExpense) {
+        AddExpenseDialog(
+            categories = data.categories,
+            onDismiss = { showAddExpense = false },
+            onSave = { amountCents, description, categoryId, currency, date ->
+                scope.launch {
+                    try {
+                        val zone = ZoneId.systemDefault()
+                        val now = System.currentTimeMillis()
+                        val timestamp = if (date == LocalDate.now(zone)) now
+                        else date.atStartOfDay(zone).toInstant().toEpochMilli()
+                        val category = data.categories.firstOrNull { it.id == categoryId }
+                        val categoryName = if (isSwahili()) category?.nameSw else category?.name
+                        val name = description.ifBlank {
+                            categoryName.orEmpty().ifBlank {
+                                context.getString(R.string.manual_expense_default_name)
+                            }
+                        }
+                        database.transactionDao().insert(
+                            TransactionEntity(
+                                sender = "Manual entry",
+                                source = TxSource.OTHER,
+                                type = TxType.SENT,
+                                amountCents = amountCents,
+                                counterparty = name,
+                                counterpartyKey = name.trim().uppercase()
+                                    .replace(Regex("\\s+"), " "),
+                                categoryId = categoryId,
+                                note = description,
+                                timestamp = timestamp,
+                                rawBody = "Manually entered expense",
+                                dedupeKey = "manual:${UUID.randomUUID()}",
+                                createdAt = now,
+                                currency = currency,
+                                userEdited = true
+                            )
+                        )
+                        showAddExpense = false
+                        onChanged()
+                        snackbar.showSnackbar(context.getString(R.string.manual_expense_saved))
+                    } catch (error: Exception) {
+                        Log.e("PesaTrack", "Could not add manual expense", error)
+                        snackbar.showSnackbar(
+                            error.localizedMessage ?: context.getString(R.string.manual_expense_failed)
+                        )
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ApplyCategoryDialog(
+    counterparty: String,
+    onDismiss: () -> Unit,
+    onApply: (Boolean) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.apply_category_title, counterparty)) },
+        text = { Text(stringResource(R.string.apply_category_description)) },
+        confirmButton = {
+            TextButton(onClick = { onApply(true) }) {
+                Text(stringResource(R.string.apply_to_all))
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onApply(false) }) {
+                    Text(stringResource(R.string.only_this_transaction))
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun AddExpenseDialog(
+    categories: List<CategoryEntity>,
+    onDismiss: () -> Unit,
+    onSave: (amountCents: Long, description: String, categoryId: Long, currency: String, date: LocalDate) -> Unit
+) {
+    val expenseCategories = remember(categories) {
+        categories.filter { it.kind == CategoryKind.EXPENSE }
+    }
+    var amount by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf(expenseCategories.firstOrNull()) }
+    var categoryMenu by remember { mutableStateOf(false) }
+    var currency by remember { mutableStateOf(manualCurrencyOptions.first()) }
+    var currencyMenu by remember { mutableStateOf(false) }
+    var date by remember { mutableStateOf(LocalDate.now()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val amountCents = amount.toCentsOrNull()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_expense)) },
+        text = {
+            Column(
+                Modifier.height(420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it },
+                    label = { Text(stringResource(R.string.expense_amount)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text(stringResource(R.string.expense_description)) },
+                    singleLine = true
+                )
+                Box {
+                    OutlinedButton(onClick = { categoryMenu = true }, Modifier.fillMaxWidth()) {
+                        Text(
+                            selectedCategory?.localizedName()
+                                ?: stringResource(R.string.select_category)
+                        )
+                    }
+                    DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
+                        expenseCategories.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.localizedName()) },
+                                onClick = {
+                                    selectedCategory = category
+                                    categoryMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+                Box {
+                    OutlinedButton(onClick = { currencyMenu = true }, Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.expense_currency, currency))
+                    }
+                    DropdownMenu(expanded = currencyMenu, onDismissRequest = { currencyMenu = false }) {
+                        manualCurrencyOptions.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option) },
+                                onClick = {
+                                    currency = option
+                                    currencyMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { showDatePicker = true }, Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.expense_date, formatCalendarDate(date)))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val cents = amountCents
+                    val category = selectedCategory
+                    if (cents != null && cents > 0 && category != null) {
+                        onSave(cents, description.trim(), category.id, currency, date)
+                    }
+                },
+                enabled = amountCents != null && amountCents > 0 && selectedCategory != null
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+    if (showDatePicker) {
+        CalendarDatePickerDialog(
+            initialDate = date,
+            onDismiss = { showDatePicker = false },
+            onDateSelected = {
+                date = it
+                showDatePicker = false
             }
         )
     }
@@ -472,7 +1034,7 @@ private fun CategoryPickerDialog(
         text = {
             Column(Modifier.height(360.dp).verticalScroll(rememberScrollState())) {
                 Text(transaction.counterparty, style = MaterialTheme.typography.titleMedium)
-                categories.filter { it.kind != CategoryKind.TRANSFER }.forEach { category ->
+                categories.forEach { category ->
                     TextButton(onClick = { onSelect(category) }, Modifier.fillMaxWidth()) {
                         Text(category.localizedName(), Modifier.fillMaxWidth())
                     }
@@ -498,28 +1060,62 @@ private fun TransactionRow(
     val category = categoryEntity?.localizedName()
         ?: stringResource(R.string.uncategorized)
     val amountLabel = when (categoryEntity?.kind) {
-        CategoryKind.INCOME -> "+${formatMoney(transaction.amountCents)}"
-        CategoryKind.EXPENSE -> "-${formatMoney(transaction.amountCents + transaction.feeCents)}"
-        else -> formatMoney(transaction.amountCents + transaction.feeCents)
+        CategoryKind.INCOME -> "+${formatMoney(transaction.amountCents, transaction.currency)}"
+        CategoryKind.EXPENSE ->
+            "-${formatMoney(transaction.amountCents + transaction.feeCents, transaction.currency)}"
+        else -> formatMoney(transaction.amountCents + transaction.feeCents, transaction.currency)
+    }
+    val accent = when (categoryEntity?.kind) {
+        CategoryKind.INCOME -> MaterialTheme.colorScheme.primary
+        CategoryKind.EXPENSE -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.tertiary
+    }
+    val icon = when (categoryEntity?.kind) {
+        CategoryKind.INCOME -> Icons.Default.ArrowDownward
+        CategoryKind.EXPENSE -> Icons.Default.ArrowUpward
+        else -> Icons.Default.SwapHoriz
     }
     Card(modifier.fillMaxWidth()) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                Modifier.size(40.dp).background(accent.copy(alpha = 0.12f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            }
             Column(Modifier.weight(1f)) {
-                Text(transaction.counterparty, style = MaterialTheme.typography.titleMedium)
-                Text("$category · ${formatDate(transaction.timestamp)}", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    transaction.counterparty,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "$category · ${formatDate(transaction.timestamp)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Text(
                 amountLabel,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = accent
             )
         }
     }
 }
+
+@Composable
+private fun categoryColor(hex: String): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }
+        .getOrDefault(MaterialTheme.colorScheme.primary)
 
 @Composable
 private fun BudgetsScreen(
@@ -777,18 +1373,109 @@ private fun GoalContributionDialog(
 }
 
 @Composable
-private fun InsightsScreen(data: HomeData, loading: Boolean) {
+private fun InsightsScreen(
+    data: HomeData,
+    loading: Boolean,
+    database: AppDatabase,
+    refreshToken: Int
+) {
+    val zone = ZoneId.systemDefault()
+    val currentMonth = YearMonth.now(zone)
+    var period by remember { mutableStateOf(InsightsPeriod.CURRENT_MONTH) }
+    var customStart by remember { mutableStateOf(currentMonth.atDay(1)) }
+    var customEnd by remember { mutableStateOf(LocalDate.now(zone)) }
+    var datePickerTarget by remember { mutableStateOf<CalendarDateTarget?>(null) }
+    var periodSummary by remember { mutableStateOf(data.summary) }
+    var periodCategorySpending by remember { mutableStateOf(data.categorySpending) }
+    var periodLoading by remember { mutableStateOf(false) }
+    var periodLoadFailed by remember { mutableStateOf(false) }
+    var invalidDateRange by remember { mutableStateOf(false) }
+
+    LaunchedEffect(loading, period, customStart, customEnd, refreshToken) {
+        if (loading) return@LaunchedEffect
+        val range = when (period) {
+            InsightsPeriod.CURRENT_MONTH -> CalendarDateRanges.month(currentMonth, zone)
+            InsightsPeriod.PREVIOUS_MONTH -> CalendarDateRanges.month(currentMonth.minusMonths(1), zone)
+            InsightsPeriod.CUSTOM -> {
+                if (customStart.isAfter(customEnd)) {
+                    invalidDateRange = true
+                    periodLoadFailed = false
+                    return@LaunchedEffect
+                }
+                CalendarDateRanges.inclusiveDates(customStart, customEnd, zone)
+            }
+        }
+        invalidDateRange = false
+        periodLoading = true
+        periodLoadFailed = false
+        try {
+            periodSummary = database.transactionDao().summary(
+                range.startInclusiveMillis,
+                range.endExclusiveMillis
+            )
+            periodCategorySpending = database.transactionDao().expenseTotalsByCategory(
+                range.startInclusiveMillis,
+                range.endExclusiveMillis
+            )
+        } catch (error: Exception) {
+            Log.e("PesaTrack", "Could not load insights for selected dates", error)
+            periodLoadFailed = true
+        } finally {
+            periodLoading = false
+        }
+    }
+
     ScreenColumn {
         Text(stringResource(R.string.tab_insights), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.month_current), style = MaterialTheme.typography.titleMedium)
-        if (loading) CenterProgress()
-        else if (data.summary.transactionCount == 0) Text(stringResource(R.string.insights_empty_title))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            InsightPeriodButton(
+                stringResource(R.string.month_current),
+                period == InsightsPeriod.CURRENT_MONTH,
+                Modifier.weight(1f)
+            ) { period = InsightsPeriod.CURRENT_MONTH }
+            InsightPeriodButton(
+                stringResource(R.string.month_previous),
+                period == InsightsPeriod.PREVIOUS_MONTH,
+                Modifier.weight(1f)
+            ) { period = InsightsPeriod.PREVIOUS_MONTH }
+            InsightPeriodButton(
+                stringResource(R.string.custom_dates),
+                period == InsightsPeriod.CUSTOM,
+                Modifier.weight(1f)
+            ) { period = InsightsPeriod.CUSTOM }
+        }
+        if (period == InsightsPeriod.CUSTOM) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { datePickerTarget = CalendarDateTarget.START },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.start_date, formatCalendarDate(customStart)))
+                }
+                OutlinedButton(
+                    onClick = { datePickerTarget = CalendarDateTarget.END },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.end_date, formatCalendarDate(customEnd)))
+                }
+            }
+        }
+        if (invalidDateRange) {
+            Text(stringResource(R.string.invalid_date_range), color = MaterialTheme.colorScheme.error)
+        }
+        if (loading || periodLoading) CenterProgress()
+        else if (periodLoadFailed) Text(stringResource(R.string.load_data_failed))
+        else if (invalidDateRange) Unit
+        else if (periodSummary.transactionCount == 0) Text(stringResource(R.string.insights_empty_title))
         else {
-            SummaryCard(stringResource(R.string.net_this_month), data.summary.incomeCents - data.summary.expenseCents)
+            SummaryCard(
+                stringResource(R.string.net_selected_period),
+                periodSummary.incomeCents - periodSummary.expenseCents
+            )
             Text(stringResource(R.string.spending_by_category), style = MaterialTheme.typography.titleLarge)
-            data.categorySpending.forEach { category ->
-                val share = if (data.summary.expenseCents <= 0L) 0f
-                    else (category.totalCents.toFloat() / data.summary.expenseCents).coerceIn(0f, 1f)
+            periodCategorySpending.forEach { category ->
+                val share = if (periodSummary.expenseCents <= 0L) 0f
+                    else (category.totalCents.toFloat() / periodSummary.expenseCents).coerceIn(0f, 1f)
                 Column {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(if (isSwahili()) category.categoryNameSw else category.categoryName)
@@ -798,18 +1485,32 @@ private fun InsightsScreen(data: HomeData, loading: Boolean) {
                 }
             }
             Text(
-                stringResource(R.string.insight_summary, data.summary.transactionCount),
+                stringResource(R.string.insight_summary, periodSummary.transactionCount),
                 style = MaterialTheme.typography.bodyMedium
             )
+        }
+        if (!loading) {
             Text(stringResource(R.string.recurring_payments), style = MaterialTheme.typography.titleLarge)
             if (data.recurring.isEmpty()) {
                 Text(stringResource(R.string.no_recurring_payments))
             } else {
                 data.recurring.forEach { item ->
+                    // Show the expense in the currency it was actually charged in, even
+                    // though category totals stay in shillings. This keeps a ZAR card
+                    // subscription labelled ZAR in Insights as it is in Activity.
+                    val currency = data.transactions
+                        .firstOrNull { it.counterpartyKey == item.counterpartyKey }
+                        ?.currency
+                        ?: "KES"
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(item.displayName, style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.recurring_average, formatMoney(item.averageAmountCents)))
+                            Text(
+                                stringResource(
+                                    R.string.recurring_average,
+                                    formatMoney(item.averageAmountCents, currency)
+                                )
+                            )
                             Text(stringResource(R.string.recurring_expected, formatDate(item.nextExpected)))
                         }
                     }
@@ -817,19 +1518,77 @@ private fun InsightsScreen(data: HomeData, loading: Boolean) {
             }
         }
     }
+
+    datePickerTarget?.let { target ->
+        CalendarDatePickerDialog(
+            initialDate = if (target == CalendarDateTarget.START) customStart else customEnd,
+            onDismiss = { datePickerTarget = null },
+            onDateSelected = { selectedDate ->
+                if (target == CalendarDateTarget.START) customStart = selectedDate
+                else customEnd = selectedDate
+                datePickerTarget = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun InsightPeriodButton(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    if (selected) {
+        Button(onClick, modifier) { Text(label) }
+    } else {
+        OutlinedButton(onClick, modifier) { Text(label) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarDatePickerDialog(
+    initialDate: LocalDate,
+    onDismiss: () -> Unit,
+    onDateSelected: (LocalDate) -> Unit
+) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initialDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    state.selectedDateMillis?.let { millis ->
+                        onDateSelected(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                },
+                enabled = state.selectedDateMillis != null
+            ) { Text(stringResource(R.string.select_date)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    ) {
+        DatePicker(state = state)
+    }
 }
 
 @Composable
 private fun SettingsScreen(
     importing: Boolean,
+    importProcessed: Int,
+    importTotal: Int,
+    darkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit,
     senderAllowlist: SenderAllowlist,
     budgetNotifications: BudgetNotifications,
     database: AppDatabase,
     onImport: () -> Unit,
     onRefresh: () -> Unit
 ) {
-    var senders by remember { mutableStateOf(emptyList<String>()) }
-    var newSender by remember { mutableStateOf("") }
     var showBackupDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
     var backupPassword by remember { mutableStateOf("") }
@@ -872,7 +1631,7 @@ private fun SettingsScreen(
                         context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
                             writer.appendLine(
                                 listOf(
-                                    "date", "sender", "type", "amount_kes", "fee_kes",
+                                    "date", "sender", "type", "amount", "currency", "fee",
                                     "counterparty", "category", "reference", "note"
                                 ).joinToString(",")
                             )
@@ -883,6 +1642,7 @@ private fun SettingsScreen(
                                         transaction.sender,
                                         transaction.type.name,
                                         transaction.amountCents.toKesString(),
+                                        transaction.currency,
                                         transaction.feeCents.toKesString(),
                                         transaction.counterparty,
                                         categories[transaction.categoryId]?.let {
@@ -911,7 +1671,6 @@ private fun SettingsScreen(
             }
         }
     }
-    LaunchedEffect(senderAllowlist) { senders = senderAllowlist.senders().sorted() }
     LaunchedEffect(budgetNotifications) {
         notificationsEnabled = budgetNotifications.isEnabled()
     }
@@ -960,6 +1719,20 @@ private fun SettingsScreen(
         Text(stringResource(R.string.privacy_description))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.dark_mode), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.dark_mode_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = darkTheme,
+                onCheckedChange = onDarkThemeChange
+            )
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.budget_alerts), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.budget_alerts_description), style = MaterialTheme.typography.bodySmall)
             }
@@ -985,7 +1758,11 @@ private fun SettingsScreen(
                 }
             )
         }
-        Button(onClick = onImport, enabled = !importing, modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = onImport,
+            enabled = !importing,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             if (importing) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Text(stringResource(R.string.importing), Modifier.padding(start = 8.dp))
@@ -993,48 +1770,7 @@ private fun SettingsScreen(
                 Text(stringResource(R.string.import_sms))
             }
         }
-        Text(stringResource(R.string.allowed_senders), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.sender_list_help), style = MaterialTheme.typography.bodySmall)
-        senders.forEach { sender ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(sender, Modifier.weight(1f))
-                TextButton(onClick = {
-                    scope.launch {
-                        try {
-                            senderAllowlist.remove(sender)
-                            senders = senderAllowlist.senders().sorted()
-                            onRefresh()
-                        } catch (error: IllegalArgumentException) {
-                            Log.w("PesaTrack", "Refused to remove the final financial SMS sender", error)
-                            android.widget.Toast.makeText(context, error.message, android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }) { Text(stringResource(R.string.remove)) }
-            }
-        }
-        OutlinedTextField(
-            value = newSender,
-            onValueChange = { newSender = it },
-            label = { Text(stringResource(R.string.sender_name)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-        OutlinedButton(
-            onClick = {
-                scope.launch {
-                    try {
-                        senderAllowlist.add(newSender)
-                        senders = senderAllowlist.senders().sorted()
-                        newSender = ""
-                    } catch (error: IllegalArgumentException) {
-                        Log.w("PesaTrack", "Invalid sender entered", error)
-                        android.widget.Toast.makeText(context, error.message, android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                }
-            },
-            enabled = newSender.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.add_sender)) }
+        ImportProgress(importing, importProcessed, importTotal)
         HorizontalDivider()
         Text(stringResource(R.string.local_storage_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.local_storage_description))
@@ -1208,15 +1944,32 @@ private fun NavDestination?.isOnRoute(route: String): Boolean =
 
 private fun currentMonthRange(): Pair<Long, Long> {
     val zone = ZoneId.systemDefault()
-    val first = LocalDate.now(zone).withDayOfMonth(1)
-    return first.atStartOfDay(zone).toInstant().toEpochMilli() to
-        first.plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    val range = CalendarDateRanges.month(YearMonth.now(zone), zone)
+    return range.startInclusiveMillis to range.endExclusiveMillis
 }
 
-private fun formatMoney(cents: Long): String {
-    val amount = BigDecimal.valueOf(cents, 2)
-    return NumberFormat.getCurrencyInstance(Locale("en", "KE")).format(amount)
+private fun formatCalendarDate(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
+
+private val keCurrencyFormat = object : ThreadLocal<NumberFormat>() {
+    override fun initialValue(): NumberFormat =
+        NumberFormat.getCurrencyInstance(Locale("en", "KE"))
 }
+
+private val manualCurrencyOptions = listOf("KES", "USD", "ZAR", "EUR", "GBP")
+
+private fun formatMoney(cents: Long, currency: String = "KES"): String {
+    val amount = BigDecimal.valueOf(cents, 2)
+    if (currency.isBlank() || currency.equals("KES", ignoreCase = true)) {
+        return keCurrencyFormat.get()!!.format(amount)
+    }
+    return foreignCurrencyFormat(currency).format(amount)
+}
+
+private fun foreignCurrencyFormat(currency: String): NumberFormat =
+    NumberFormat.getCurrencyInstance(Locale.US).apply {
+        runCatching { this.currency = java.util.Currency.getInstance(currency.uppercase()) }
+    }
 
 private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(timestamp))

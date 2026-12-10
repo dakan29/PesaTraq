@@ -36,8 +36,8 @@ interface TransactionDao {
 
     @Query(
         """SELECT
-             COALESCE(SUM(CASE WHEN categories.kind = 'INCOME' THEN transactions.amountCents ELSE 0 END), 0) AS incomeCents,
-             COALESCE(SUM(CASE WHEN categories.kind = 'EXPENSE' THEN transactions.amountCents + transactions.feeCents ELSE 0 END), 0) AS expenseCents,
+             COALESCE(SUM(CASE WHEN categories.kind = 'INCOME' AND transactions.currency = 'KES' THEN transactions.amountCents ELSE 0 END), 0) AS incomeCents,
+             COALESCE(SUM(CASE WHEN categories.kind = 'EXPENSE' AND transactions.currency = 'KES' THEN transactions.amountCents + transactions.feeCents ELSE 0 END), 0) AS expenseCents,
              COUNT(transactions.id) AS transactionCount
            FROM transactions
            INNER JOIN categories ON categories.id = transactions.categoryId
@@ -54,6 +54,7 @@ interface TransactionDao {
            INNER JOIN categories ON categories.id = transactions.categoryId
            WHERE transactions.timestamp >= :start AND transactions.timestamp < :end
              AND categories.kind = 'EXPENSE'
+             AND transactions.currency = 'KES'
              AND transactions.hidden = 0 AND transactions.duplicateOfId IS NULL
            GROUP BY categories.id
            ORDER BY totalCents DESC"""
@@ -64,6 +65,7 @@ interface TransactionDao {
         """SELECT categoryId, SUM(amountCents) AS totalCents
            FROM transactions
            WHERE timestamp >= :start AND timestamp < :end
+             AND currency = 'KES'
              AND hidden = 0 AND duplicateOfId IS NULL
            GROUP BY categoryId"""
     )
@@ -72,8 +74,38 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE dedupeKey = :key LIMIT 1")
     suspend fun byDedupeKey(key: String): TransactionEntity?
 
+    @Query("SELECT * FROM transactions WHERE source = :source AND code = :code AND type = :type LIMIT 1")
+    suspend fun byCodeType(
+        source: ke.pesatrack.app.domain.TxSource,
+        code: String,
+        type: ke.pesatrack.app.domain.TxType
+    ): TransactionEntity?
+
+    @Query("UPDATE transactions SET timestamp = :timestamp WHERE id = :id")
+    suspend fun updateTimestamp(id: Long, timestamp: Long)
+
+    @Query(
+        """SELECT * FROM transactions
+           WHERE source = :source AND type = :type AND amountCents = :amountCents
+             AND currency = :currency AND timestamp = :timestamp
+           LIMIT 1"""
+    )
+    suspend fun sameEvent(
+        source: ke.pesatrack.app.domain.TxSource,
+        type: ke.pesatrack.app.domain.TxType,
+        amountCents: Long,
+        currency: String,
+        timestamp: Long
+    ): TransactionEntity?
+
     @Query("UPDATE transactions SET categoryId = :categoryId, userEdited = 1 WHERE id = :id")
     suspend fun updateCategory(id: Long, categoryId: Long)
+
+    @Query(
+        """UPDATE transactions SET categoryId = :categoryId
+           WHERE counterpartyKey = :counterpartyKey AND userEdited = 0"""
+    )
+    suspend fun updateCategoryForCounterparty(counterpartyKey: String, categoryId: Long): Int
 
     @Query("UPDATE transactions SET hidden = 1 WHERE id = :id")
     suspend fun hide(id: Long)

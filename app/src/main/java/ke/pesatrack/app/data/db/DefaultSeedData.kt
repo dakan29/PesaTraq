@@ -30,7 +30,11 @@ object DefaultSeedData {
         category(22, "Interest", "Riba", "trending_up", "#7CB342", CategoryKind.INCOME),
         category(23, "Refunds", "Marejesho", "replay", "#26A69A", CategoryKind.INCOME),
         category(24, "Other Income", "Mapato Mengine", "add_circle", "#9CCC65", CategoryKind.INCOME),
-        category(25, "Transfers", "Uhamisho", "swap_horiz", "#78909C", CategoryKind.TRANSFER)
+        category(25, "Transfers", "Uhamisho", "swap_horiz", "#78909C", CategoryKind.TRANSFER),
+        category(26, "Loan to", "Mkopo uliotolewa", "call_made", "#5C6BC0", CategoryKind.TRANSFER),
+        category(27, "Loan from", "Mkopo uliopokelewa", "call_received", "#42A5F5", CategoryKind.TRANSFER),
+        category(28, "Gift to", "Zawadi iliyotolewa", "card_giftcard", "#EC407A", CategoryKind.EXPENSE),
+        category(29, "Gift from", "Zawadi iliyopokelewa", "redeem", "#66BB6A", CategoryKind.INCOME)
     )
 
     val rules = buildList {

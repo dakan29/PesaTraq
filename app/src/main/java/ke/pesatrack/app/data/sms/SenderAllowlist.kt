@@ -18,7 +18,7 @@ class SenderAllowlist @Inject constructor(@ApplicationContext private val contex
         }.first()
 
     suspend fun isAllowed(address: String?): Boolean =
-        address?.let(::normalize)?.let { it in senders() } ?: false
+        address?.let(::normalize)?.let { it in expandKnownSenderAliases(senders()) } ?: false
 
     suspend fun add(address: String) {
         val normalized = normalize(address) ?: error("Sender address cannot be blank")
@@ -51,12 +51,36 @@ class SenderAllowlist @Inject constructor(@ApplicationContext private val contex
         val SENDERS_KEY = stringSetPreferencesKey("senders")
         val DEFAULT_SENDERS = setOf(
             "MPESA", "M-PESA", "AIRTELMONEY", "AIRTEL MONEY", "KCB", "KCBMPESA",
-            "EQUITYBANK", "EQUITY", "COOPBANK", "CO-OP BANK", "ABSA", "ABSABANK",
+            "EQUITYBANK", "EQUITY", "EQTY", "COOPBANK", "CO-OP BANK", "ABSA", "ABSABANK",
             "STANBIC", "NCBA", "DTB", "FAMILYBANK", "I&M", "STANCHART", "TALA",
             "BRANCH", "FULIZA", "MSHWARI", "M-SHWARI", "HF GROUP", "SIDIAN", "FAULU"
         )
     }
 }
+
+internal fun expandKnownSenderAliases(senders: Set<String>): Set<String> {
+    val normalizedSenders = senders.mapNotNull(::normalizeSender).toSet()
+    val expandedSenders = normalizedSenders.toMutableSet()
+    BANK_SENDER_ALIASES.forEach { aliases ->
+        if (aliases.any(normalizedSenders::contains)) {
+            expandedSenders += aliases
+        }
+    }
+    return expandedSenders
+}
+
+private val BANK_SENDER_ALIASES = listOf(
+    setOf("EQUITY", "EQUITYBANK", "EQUITY BANK", "EQUITYBK", "EQTY", "EQUITY BANK KENYA"),
+    setOf("KCB", "KCBMPESA", "KCB BANK", "KCB M-PESA"),
+    setOf("COOPBANK", "CO-OP BANK", "COOPERATIVE BANK", "CO-OPERATIVE BANK"),
+    setOf("ABSA", "ABSABANK", "ABSA BANK"),
+    setOf("STANBIC", "STANBIC BANK"),
+    setOf("NCBA", "NCBA BANK"),
+    setOf("DTB", "DTB BANK", "DIAMOND TRUST"),
+    setOf("FAMILYBANK", "FAMILY BANK"),
+    setOf("I&M", "I&M BANK", "IANDM", "IANDM BANK", "IANDMBANK"),
+    setOf("STANCHART", "STANDARD CHARTERED", "STANCHART BANK")
+)
 
 internal fun normalizeSender(address: String?): String? =
     address?.trim()?.replace(Regex("\\s+"), " ")?.uppercase()
