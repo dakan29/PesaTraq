@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PesaTraQ — download for Android</title>
+<meta name="description" content="Download PesaTraQ, the private Android money tracker that turns M-PESA, Airtel Money, PesaLink, Equitel and bank SMS into a clear ledger. Free, offline, no Internet permission.">
+<meta name="theme-color" content="#176B53">
+<meta property="og:title" content="PesaTraQ — your money, clearly">
+<meta property="og:description" content="A private Android money tracker built from your M-PESA, Airtel Money, PesaLink, Equitel and bank SMS. Download the free APK.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pesatraq.vercel.app/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='22' fill='%23176B53'/%3E%3Ccircle cx='54' cy='54' r='39' fill='%23FFF4CC'/%3E%3Ccircle cx='54' cy='54' r='33' fill='%23D69E25'/%3E%3Ccircle cx='54' cy='54' r='27' fill='%23FFF4CC'/%3E%3Cg fill='%23176B53'%3E%3Crect x='32' y='61' width='7' height='13'/%3E%3Crect x='45' y='53' width='7' height='21'/%3E%3Crect x='58' y='44' width='7' height='30'/%3E%3Crect x='71' y='35' width='7' height='39'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4faf7;
+    --panel: #ffffff;
+    --text: #10231c;
+    --muted: #4d665b;
+    --border: #d7e6df;
+    --brand: #176B53;
+    --brand-ink: #ffffff;
+    --mint: #d9f4e9;
+    --mint-ink: #0b3d2e;
+    --gold: #a97612;
+    --danger: #a32c2c;
+    --radius: 18px;
+    --shadow: 0 10px 30px rgba(16, 35, 28, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1512;
+      --panel: #122019;
+      --text: #e9f4ef;
+      --muted: #a3bbb0;
+      --border: #263a31;
+      --brand: #7DE2BE;
+      --brand-ink: #082016;
+      --mint: #16352a;
+      --mint-ink: #bff3e1;
+      --gold: #e5b950;
+      --danger: #ff9d9d;
+      --shadow: 0 12px 34px rgba(0, 0, 0, .45);
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+  }
+  a { color: var(--brand); text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+  .skip {
+    position: absolute; left: -9999px; top: 0;
+    background: var(--panel); color: var(--text);
+    padding: 12px 18px; z-index: 100; border-radius: 0 0 10px 0;
+  }
+  .skip:focus { left: 0; }
+  .wrap { width: min(1080px, 100% - 40px); margin-inline: auto; }
+  header.site {
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 12px 0; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; text-decoration: none; color: var(--text); }
+  .brand svg { width: 34px; height: 34px; border-radius: 9px; }
+  nav.tabs { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  nav.tabs a {
+    text-decoration: none; color: var(--muted); font-weight: 600; font-size: .92rem;
+    padding: 8px 10px; border-radius: 9px;
+  }
+  nav.tabs a:hover { background: var(--mint); color: var(--mint-ink); }
+  main { display: block; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .65fr); gap: 40px; align-items: start; padding: 56px 0 48px; }
+  @media (max-width: 820px) { .hero { grid-template-columns: 1fr; gap: 28px; padding: 36px 0 32px; } }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; background: var(--mint); color: var(--mint-ink); font-weight: 700; font-size: .82rem; letter-spacing: .02em; padding: 6px 12px; border-radius: 999px; }
+  h1 { font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.1; letter-spacing: -0.02em; margin: 18px 0 14px; }
+  h1 .accent { color: var(--brand); }
+  .lede { font-size: 1.08rem; color: var(--muted); max-width: 56ch; margin: 0 0 26px; }
+  .cta-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    background: var(--brand); color: var(--brand-ink);
+    font-weight: 700; font-size: 1.02rem; text-decoration: none;
+    padding: 15px 22px; border-radius: 14px; border: 1px solid transparent;
+    box-shadow: var(--shadow); min-height: 52px;
+  }
+  .btn:hover { filter: brightness(1.06); }
+  .btn svg { width: 22px; height: 22px; flex: none; }
+  .btn.secondary { background: var(--panel); color: var(--text); border-color: var(--border); box-shadow: none; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 20px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .9rem; }
+  .meta li { display: flex; align-items: center; gap: 6px; }
+  .meta li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); flex: none; }
+  .notice { margin-top: 18px; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted); font-size: .88rem; background: var(--panel); }
+  .notice strong { color: var(--text); }
+  .qr-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; text-align: center; box-shadow: var(--shadow); }
+  .qr-card h2 { font-size: 1rem; margin: 0 0 4px; }
+  .qr-card p { color: var(--muted); font-size: .86rem; margin: 0 0 16px; }
+  .qr { width: 176px; height: 176px; margin: 0 auto; color: #0b3d2e; background: #fff; padding: 10px; border-radius: 12px; border: 1px solid var(--border); }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .qr-url { font-size: .8rem; color: var(--muted); margin-top: 12px; word-break: break-all; }
+  section.block { padding: 42px 0; border-top: 1px solid var(--border); }
+  section.block h2 { font-size: clamp(1.5rem, 3.4vw, 2rem); letter-spacing: -0.01em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 26px; max-width: 68ch; }
+  .steps { list-style: none; counter-reset: step; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .steps li {
+    counter-increment: step; position: relative;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px 18px 68px;
+  }
+  .steps li::before {
+    content: counter(step); position: absolute; left: 18px; top: 16px;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--brand); color: var(--brand-ink);
+    display: grid; place-items: center; font-weight: 800;
+  }
+  .steps h3 { margin: 0 0 4px; font-size: 1.02rem; }
+  .steps p { margin: 0; color: var(--muted); font-size: .94rem; }
+  .path { white-space: nowrap; font-weight: 600; color: var(--text); }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .88em; background: var(--mint); color: var(--mint-ink); padding: 2px 6px; border-radius: 6px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card h3 { margin: 0 0 8px; font-size: 1.02rem; }
+  .card p, .card ul { margin: 0; color: var(--muted); font-size: .93rem; }
+  .card ul { padding-left: 18px; display: grid; gap: 6px; }
+  .privacy-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 720px) { .privacy-list { grid-template-columns: 1fr; } }
+  .privacy-list li { display: flex; gap: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; font-size: .93rem; }
+  .privacy-list svg { width: 20px; height: 20px; flex: none; color: var(--brand); margin-top: 2px; }
+  details { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 0 18px; }
+  details + details { margin-top: 10px; }
+  details summary { cursor: pointer; font-weight: 700; padding: 16px 0; list-style: none; display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "+"; font-size: 1.35rem; color: var(--brand); line-height: 1; }
+  details[open] summary::after { content: "–"; }
+  details .answer { padding: 0 0 16px; color: var(--muted); font-size: .94rem; }
+  details .answer p { margin: 0 0 8px; }
+  details .answer p:last-child { margin-bottom: 0; }
+  footer.site { border-top: 1px solid var(--border); padding: 30px 0 40px; color: var(--muted); font-size: .9rem; }
+  .foot-grid { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: center; }
+  .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+  .foot-links a { color: var(--muted); text-decoration: none; }
+  .foot-links a:hover { color: var(--brand); text-decoration: underline; }
+  .pill { display: inline-block; background: var(--mint); color: var(--mint-ink); font-weight: 700; font-size: .74rem; letter-spacing: .04em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; vertical-align: middle; }
+  .warn { color: var(--danger); font-weight: 600; }
+  @media print { header.site, .qr-card, footer.site { display: none; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site">
+  <div class="wrap bar">
+    <a class="brand" href="/">
+      <svg viewBox="0 0 108 108" aria-hidden="true" focusable="false">
+        <rect width="108" height="108" rx="22" fill="#176B53"/>
+        <circle cx="54" cy="54" r="39" fill="#FFF4CC"/>
+        <circle cx="54" cy="54" r="33" fill="#D69E25"/>
+        <circle cx="54" cy="54" r="27" fill="#FFF4CC"/>
+        <g fill="#176B53">
+          <rect x="32" y="61" width="7" height="13"/>
+          <rect x="45" y="53" width="7" height="21"/>
+          <rect x="58" y="44" width="7" height="30"/>
+          <rect x="71" y="35" width="7" height="39"/>
+          <path d="M31 45l15-7 13 3 19-16 4 5-21 18-15-3-13 6z"/>
+        </g>
+        <g fill="#D69E25">
+          <rect x="34" y="38" width="5" height="5"/>
+          <rect x="47" y="34" width="5" height="5"/>
+          <rect x="59" y="37" width="5" height="5"/>
+          <rect x="77" y="23" width="5" height="5"/>
+        </g>
+      </svg>
+      <span>PesaTraQ</span>
+    </a>
+    <nav class="tabs" aria-label="Page sections">
+      <a href="#download">Download</a>
+      <a href="#install">Install</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#help">Help</a>
+      <a href="https://github.com/dakan29/PesaTraq" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <section class="hero" id="download">
+      <div>
+        <span class="eyebrow">Free · Android · Offline</span>
+        <h1>Your money,<br><span class="accent">clearly.</span></h1>
+        <p class="lede">
+          PesaTraQ turns the financial SMS already on your phone — M-PESA, Airtel Money,
+          PesaLink, Equitel and bank alerts — into one clear ledger, monthly dashboard,
+          budgets and savings goals. Your messages never leave the device.
+        </p>
+        <div class="cta-row">
+          <a class="btn" href="builds/PesaTraq-debug.apk" download="PesaTraq-debug.apk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
+            </svg>
+            Download for Android
+          </a>
+          <a class="btn secondary" href="#install">How to install</a>
+        </div>
+        <ul class="meta">
+          <li>Version 1.0 (debug build)</li>
+          <li>About 37 MB</li>
+          <li>Android 8.0 or newer</li>
+          <li>No account needed</li>
+        </ul>
+        <p class="notice">
+          <strong>Test build, not from Google Play.</strong> Because it is installed manually,
+          Android may show a “blocked by Play Protect” or “unsafe app” warning.
+          That is expected — see <a href="#play-protect">step 4</a>.
+        </p>
+      </div>
+
+      <aside class="qr-card" aria-labelledby="qr-title">
+        <h2 id="qr-title">Open on your phone</h2>
+        <p>Scan this code with your camera to load this page on the phone you want to install PesaTraQ on.</p>
+        <div class="qr">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" role="img" aria-label="QR code linking to pesatraq.vercel.app">
+            <path fill="none" stroke="currentColor" stroke-width="1" d="M2 2.5h7m1 0h1m1 0h2m1 0h1m2 0h5m1 0h7m-29 1h1m5 0h1m1 0h3m1 0h7m3 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m1 0h1m1 0h2m6 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h1m1 0h1m4 0h1m4 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m2 0h1m1 0h3m1 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h7m2 0h1m1 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-19 1h1m5 0h1m1 0h1m1 0h1m-20 1h1m4 0h3m3 0h1m1 0h1m1 0h1m1 0h1m1 0h2m5 0h2m-28 1h3m1 0h1m2 0h2m1 0h3m4 0h2m3 0h5m-27 1h3m2 0h3m3 0h1m2 0h1m2 0h1m2 0h4m1 0h1m-27 1h2m1 0h2m2 0h1m3 0h1m1 0h3m6 0h4m-23 1h1m2 0h7m1 0h1m4 0h4m2 0h1m1 0h1m-27 1h2m1 0h1m3 0h4m2 0h1m1 0h2m1 0h2m1 0h1m1 0h2m1 0h2m-24 1h2m2 0h1m1 0h3m3 0h1m4 0h2m-21 1h2m2 0h1m1 0h1m1 0h2m2 0h4m1 0h1m1 0h1m1 0h3m-27 1h3m2 0h3m2 0h1m2 0h1m2 0h1m3 0h2m3 0h2m1 0h1m-29 1h3m2 0h1m2 0h1m1 0h1m2 0h2m3 0h3m1 0h4m2 0h1m-29 1h2m1 0h2m1 0h2m1 0h2m2 0h3m1 0h1m1 0h1m6 0h1m1 0h1m-29 1h1m1 0h4m1 0h1m6 0h1m3 0h1m2 0h2m1 0h2m1 0h2m-29 1h1m2 0h1m2 0h1m5 0h1m2 0h3m2 0h9m-21 1h1m1 0h2m2 0h2m3 0h2m3 0h3m-27 1h7m1 0h1m1 0h1m3 0h3m1 0h3m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m4 0h4m4 0h2m3 0h2m1 0h1m-28 1h1m1 0h3m1 0h1m2 0h2m2 0h1m1 0h10m2 0h2m-29 1h1m1 0h3m1 0h1m3 0h2m4 0h1m2 0h2m2 0h1m3 0h1m-28 1h1m1 0h3m1 0h1m2 0h1m4 0h1m2 0h8m1 0h2m-28 1h1m5 0h1m1 0h4m2 0h2m2 0h1m2 0h1m2 0h3m1 0h1m-29 1h7m2 0h2m2 0h1m3 0h1m1 0h1m1 0h2m1 0h1m1 0h1"/>
+          </svg>
+        </div>
+        <p class="qr-url">pesatraq.vercel.app</p>
+      </aside>
+    </section>
+
+    <section class="block" id="install">
+      <h2>Install on your Android phone</h2>
+      <p class="sub">Takes about two minutes. Use the phone itself — the download will not install on an iPhone or a computer.</p>
+      <ol class="steps">
+        <li>
+          <h3>Download the APK on the phone</h3>
+          <p>Tap <strong>Download for Android</strong> above. If Chrome warns that the file could harm your device, tap <strong>Download anyway</strong> — it is warning about all APK files, not this one.</p>
+        </li>
+        <li>
+          <h3>Open the downloaded file</h3>
+          <p>Tap the download notification, or open your <strong>Files</strong> app and go to <span class="path">Downloads → PesaTraq-debug.apk</span>.</p>
+        </li>
+        <li>
+          <h3>Allow installs from this source</h3>
+          <p>If Android blocks the file, open <span class="path">Settings → Apps → Special app access → Install unknown apps</span>, pick the app you downloaded with (Chrome or Files), and turn on <strong>Allow from this source</strong>. Go back and tap <strong>Install</strong>.</p>
+        </li>
+        <li id="play-protect">
+          <h3>If Play Protect asks, install anyway</h3>
+          <p>Android may say <strong>“Unsafe app blocked”</strong> or <strong>“App scan recommended”</strong> because this build is not distributed through Google Play. Tap <strong>More details</strong>, then <strong>Install anyway</strong>. You can verify the file against the <a href="https://github.com/dakan29/PesaTraq" rel="noopener">source code on GitHub</a>.</p>
+        </li>
+        <li>
+          <h3>Open PesaTraQ and allow SMS access</h3>
+          <p>PesaTraQ needs SMS access to read financial alerts. Grant it, open <strong>Settings</strong>, and tap <strong>Read all available financial SMS</strong>. Only messages from your sender allowlist are used.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="block" aria-labelledby="update-title">
+      <h2 id="update-title">Updating and reinstalling</h2>
+      <p class="sub">Install a newer APK straight over the old one — same package, same signing key, so your transactions, budgets and goals stay in place.</p>
+      <div class="grid2">
+        <div class="card">
+          <h3>To update</h3>
+          <p>Download the latest APK and open it. Android will offer to update PesaTraQ instead of installing a second copy. Do not uninstall first.</p>
+        </div>
+        <div class="card">
+          <h3>Before you uninstall</h3>
+          <p>Your database is encrypted and lives only on this phone. Uninstalling erases it. Create a backup first in <strong>Settings → Create encrypted backup</strong> and keep the password safe.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="privacy">
+      <h2>Private by design</h2>
+      <p class="sub">PesaTraQ has no <code>INTERNET</code> permission, so it physically cannot upload your data. Everything happens on the phone.</p>
+      <ul class="privacy-list">
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>No analytics, ads or accounts. Nothing is sent anywhere.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          <span>Transactions are stored in an encrypted database protected by Android Keystore.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
+          <span>Only SMS from your sender allowlist is read. Kenya Power and Safaricom are included by default.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          <span>CSV exports and encrypted backups are files you create and control.</span>
+        </li>
+      </ul>
+      <p class="sub" style="margin-top:18px;margin-bottom:0">
+        Read the full <a href="https://github.com/dakan29/PesaTraq/blob/main/PRIVACY_POLICY.md" rel="noopener">privacy policy</a>.
+      </p>
+    </section>
+
+    <section class="block" aria-labelledby="works-title">
+      <h2 id="works-title">What it handles</h2>
+      <p class="sub">Built for Kenyan mobile money and bank alerts, with every total in Kenyan shillings.</p>
+      <div class="grid2">
+        <div class="card">
+          <h3>Wallets and senders</h3>
+          <ul>
+            <li>M-PESA and Fuliza</li>
+            <li>Airtel Money</li>
+            <li>PesaLink transfers</li>
+            <li>Equitel</li>
+            <li>KCB, Equity, Co-op, Absa, NCBA, DTB, Stanbic, I&amp;M and more</li>
+            <li>Kenya Power tokens and Safaricom airtime/data</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>What you get</h3>
+          <ul>
+            <li>Monthly income and expense dashboard</li>
+            <li>Per-wallet breakdown and combined totals</li>
+            <li>Category and currency drill-downs in Insights</li>
+            <li>Budgets, alerts and savings goals</li>
+            <li>Searchable transaction ledger with manual entries</li>
+            <li>CSV export and password-encrypted backup</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="help">
+      <h2>Common questions</h2>
+      <p class="sub">Still stuck? Use <strong>Settings → Request a feature or report a bug</strong> in the app, or email <a href="mailto:dakan29@yahoo.com?subject=PesaTraQ%20wish%20list">dakan29@yahoo.com</a>.</p>
+
+      <details>
+        <summary>Does it work on iPhone?</summary>
+        <div class="answer"><p>No. PesaTraQ reads SMS, which iOS does not allow for third-party apps. It is Android only, from Android 8.0 (API 26) upwards.</p></div>
+      </details>
+      <details>
+        <summary>Is it safe to install an APK from a website?</summary>
+        <div class="answer">
+          <p>This page is the official distribution point, and the full source code is public on <a href="https://github.com/dakan29/PesaTraq" rel="noopener">GitHub</a>. The app requests only SMS and notification permissions and declares no Internet permission, so it has no way to send your data out.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Play Protect says “unsafe app blocked”. What now?</summary>
+        <div class="answer">
+          <p>Play Protect flags every app it has not scanned through the Play Store. Tap <strong>More details</strong> and choose <strong>Install anyway</strong>. If you prefer, scan the APK with Play Protect first (it will still report the app as unknown rather than malicious).</p>
+        </div>
+      </details>
+      <details>
+        <summary>The file downloads but will not open</summary>
+        <div class="answer">
+          <p>Open your <strong>Files</strong> app, go to <strong>Downloads</strong>, and tap <code>PesaTraq-debug.apk</code> there. Some browsers cannot launch installers directly. Make sure “Install unknown apps” is allowed for Files as well as your browser.</p>
+        </div>
+      </details>
+      <details>
+        <summary>“App not installed” or “package appears to be invalid”</summary>
+        <div class="answer">
+          <p>Check that you have at least 100 MB free and that you are on Android 8.0 or newer. If an older PesaTraQ copy from a different source is installed, Android may refuse the update because the signing keys differ. Back up your data first, then uninstall the old copy and install this one.</p>
+        </div>
+      </details>
+      <details>
+        <summary>No transactions appear after installing</summary>
+        <div class="answer">
+          <p>Grant SMS access, then open <strong>Settings</strong> and tap <strong>Read all available financial SMS</strong>. If a bank is still missing, add its sender name to the allowlist. Kenya Power and Safaricom are read automatically.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Will updates keep my data?</summary>
+        <div class="answer">
+          <p>Yes, when you install the new APK over the old one. Uninstalling removes the encrypted database, so create a backup in <strong>Settings</strong> before removing the app.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Why is this a “debug” build?</summary>
+        <div class="answer">
+          <p>It is the current test build, signed with the project’s debug key and not yet published on Google Play. It is fully functional, but Google Play may still show it as unknown. A Play release will be offered once the store listing is ready.</p>
+        </div>
+      </details>
+    </section>
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap foot-grid">
+    <p style="margin:0">
+      <strong>PesaTraQ</strong> · Your money, clearly. · Version 1.0 · Updated 12 December 2026
+    </p>
+    <div class="foot-links">
+      <a href="builds/PesaTraq-debug.apk" download>Download APK</a>
+      <a href="https://github.com/dakan29/PesaTraq" rel="noopener">Source code</a>
+      <a href="https://github.com/dakan29/PesaTraq/blob/main/PRIVACY_POLICY.md" rel="noopener">Privacy</a>
+      <a href="mailto:dakan29@yahoo.com?subject=PesaTraQ%20wish%20list">Feedback</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

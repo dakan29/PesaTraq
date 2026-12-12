@@ -2,6 +2,34 @@
 
 PesaTraQ is an offline-first Android personal-finance app for organizing financial SMS messages into a transaction ledger, monthly dashboard, configurable-period insights, budgets, and savings goals. Transaction data stays on the device.
 
+## Download and install
+
+The current Android build is available without an account or the Play Store:
+
+- **Download page and install guide:** <https://pesatraq.vercel.app>
+- **Direct APK:** <https://pesatraq.vercel.app/builds/PesaTraq-debug.apk>
+- **APK in this repository:** [`builds/PesaTraq-debug.apk`](./builds/PesaTraq-debug.apk)
+
+| | |
+|---|---|
+| Version | 1.0 (versionCode 1), debug-signed test build |
+| Size | About 37 MB |
+| Requirements | Android 8.0 (API 26) or newer, SMS access |
+| Package | `ke.pesatrack.app` |
+| Permissions | `READ_SMS`, `RECEIVE_SMS`, notifications (Android 13+). No `INTERNET` permission. |
+
+To install on a phone:
+
+1. Open <https://pesatraq.vercel.app> on the Android phone and tap **Download for Android**. If Chrome warns about APK files, choose **Download anyway**.
+2. Open the downloaded `PesaTraq-debug.apk` from the notification or from **Files → Downloads**.
+3. If Android blocks the install, allow **Install unknown apps** for the browser or Files app under **Settings → Apps → Special app access**, then tap **Install**.
+4. If Play Protect shows “Unsafe app blocked”, tap **More details → Install anyway**. This build is not distributed through Google Play.
+5. Open PesaTraQ, allow SMS access, then use **Settings → Read all available financial SMS**.
+
+Install a newer APK over the old one to update without losing data. Uninstalling erases the encrypted database, so create a backup first in **Settings → Create encrypted backup**.
+
+The `builds/PesaTraq-release.apk` file is an older release-signed artifact and is not linked from the download page; use the debug build above unless you are testing a signed release.
+
 ## Requirements
 
 - Android SDK 35 and a Java 17 JDK
