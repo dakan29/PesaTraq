@@ -2445,10 +2445,12 @@ private fun buildFeedbackEmailBody(
 }
 
 private fun sendFeedbackEmail(context: Context, body: String): Boolean {
-    val mailTo = Intent(
-        Intent.ACTION_SENDTO,
-        Uri.parse("mailto:$FEEDBACK_EMAIL")
-    ).apply {
+    // Most email clients ignore EXTRA_SUBJECT/EXTRA_TEXT for ACTION_SENDTO, so the
+    // subject and body have to travel inside the mailto URI itself.
+    val mailToUri = "mailto:$FEEDBACK_EMAIL" +
+        "?subject=${Uri.encode(FEEDBACK_SUBJECT)}" +
+        "&body=${Uri.encode(body)}"
+    val mailTo = Intent(Intent.ACTION_SENDTO, Uri.parse(mailToUri)).apply {
         putExtra(Intent.EXTRA_SUBJECT, FEEDBACK_SUBJECT)
         putExtra(Intent.EXTRA_TEXT, body)
     }
