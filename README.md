@@ -7,6 +7,7 @@ PesaTraQ is an offline-first Android personal-finance app for organizing financi
 The current Android build is available without an account or the Play Store:
 
 - **Download page and install guide:** <https://pesatraq.vercel.app>
+- **GitHub Pages mirror:** <https://dakan29.github.io/PesaTraq/>
 - **Direct APK:** <https://pesatraq.vercel.app/builds/PesaTraq-debug.apk>
 - **Privacy policy (public):** <https://pesatraq.vercel.app/privacy.html>
 - **APK in this repository:** [`builds/PesaTraq-debug.apk`](./builds/PesaTraq-debug.apk)
