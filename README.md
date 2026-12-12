@@ -8,6 +8,7 @@ The current Android build is available without an account or the Play Store:
 
 - **Download page and install guide:** <https://pesatraq.vercel.app>
 - **Direct APK:** <https://pesatraq.vercel.app/builds/PesaTraq-debug.apk>
+- **Privacy policy (public):** <https://pesatraq.vercel.app/privacy.html>
 - **APK in this repository:** [`builds/PesaTraq-debug.apk`](./builds/PesaTraq-debug.apk)
 
 | | |

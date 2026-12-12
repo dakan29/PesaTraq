@@ -1,6 +1,7 @@
-# Publish only the landing page and the current APK on Vercel.
+# Publish only the download page, the privacy policy and the current APK on Vercel.
 # The Android sources, Gradle configuration and docs stay private to the repo.
 *
 !index.html
+!privacy.html
 !builds/
 !builds/PesaTraq-debug.apk
