@@ -70,7 +70,9 @@ class SenderAllowlist @Inject constructor(@ApplicationContext private val contex
  * dropped. They are merged with any previously stored allowlist, which keeps existing
  * installs working without asking the user to re-add them.
  */
-internal val REQUIRED_SENDERS = setOf("KENYA POWER", "KPLC", "SAFARICOM")
+internal val REQUIRED_SENDERS = setOf(
+    "KENYA POWER", "KPLC", "SAFARICOM", "PESA LINK", "EQUITEL"
+)
 
 private val BASE_DEFAULT_SENDERS = setOf(
     "MPESA", "M-PESA", "AIRTELMONEY", "AIRTEL MONEY", "KCB", "KCBMPESA",

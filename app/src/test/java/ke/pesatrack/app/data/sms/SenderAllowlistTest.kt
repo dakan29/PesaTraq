@@ -25,6 +25,15 @@ class SenderAllowlistTest {
     }
 
     @Test
+    fun otherWalletsAreReadByDefault() {
+        val expanded = expandKnownSenderAliases(defaultFinancialSenders())
+
+        assertTrue("AIRTEL MONEY" in expanded)
+        assertTrue("PESA LINK" in expanded)
+        assertTrue("EQUITEL" in expanded)
+    }
+
+    @Test
     fun senderMatchingIgnoresSpacingCaseAndPunctuation() {
         assertEquals("KENYAPOWER", "Kenya Power".compactForMatching())
         assertEquals("KPLC", "kplc".compactForMatching())
