@@ -154,6 +154,16 @@
   .foot-links a:hover { color: var(--brand); text-decoration: underline; }
   .pill { display: inline-block; background: var(--mint); color: var(--mint-ink); font-weight: 700; font-size: .74rem; letter-spacing: .04em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; vertical-align: middle; }
   .warn { color: var(--danger); font-weight: 600; }
+  [id] { scroll-margin-top: 78px; }
+  @media (max-width: 640px) {
+    .bar { gap: 8px; padding: 10px 0; }
+    nav.tabs { margin-left: 0; width: 100%; justify-content: space-between; gap: 2px; }
+    nav.tabs a { padding: 8px 6px; font-size: .88rem; }
+  }
+  @media (max-width: 440px) {
+    .cta-row { align-items: stretch; }
+    .cta-row .btn { width: 100%; }
+  }
   @media print { header.site, .qr-card, footer.site { display: none; } body { background: #fff; } }
 </style>
 </head>
