@@ -103,7 +103,7 @@ class DatabaseDaoTest {
 
         assertEquals(1, dao.updateCategoryForCounterparty("SAME MERCHANT", 3))
 
-        val transactions = dao.allVisible().associateBy { it.id }
+        val transactions = dao.visibleForUi().associateBy { it.id }
         assertEquals(3L, transactions[matchingFirst]?.categoryId)
         assertEquals(1L, transactions[matchingEdited]?.categoryId)
         assertEquals(1L, transactions[otherSender]?.categoryId)
@@ -118,7 +118,7 @@ class DatabaseDaoTest {
 
         assertEquals(
             listOf("recent", "old"),
-            dao.allVisible().map { it.dedupeKey }
+            dao.visibleForUi().map { it.dedupeKey }
         )
     }
 

@@ -39,6 +39,8 @@ object WalletBalance {
         RegexOption.IGNORE_CASE
     )
 
+    private val NUMBER_SEPARATORS = Regex("""[\s,]""")
+
     fun compute(transactions: List<TransactionEntity>): WalletSnapshot {
         val mpesa = transactions.filter {
             it.source == TxSource.MPESA && it.duplicateOfId == null && !it.hidden
@@ -73,7 +75,7 @@ object WalletBalance {
     private fun outstandingFrom(body: String): Long? =
         reportedOutstandingRegex.find(body)?.groups?.get("amount")?.value?.let { raw ->
             runCatching {
-                java.math.BigDecimal(raw.replace(Regex("""[\s,]"""), ""))
+                java.math.BigDecimal(raw.replace(NUMBER_SEPARATORS, ""))
                     .movePointRight(2)
                     .longValueExact()
             }.getOrNull()

@@ -38,8 +38,10 @@ fun walletOf(
     }
 }
 
+private val NON_ALPHANUMERIC = Regex("[^A-Z0-9]")
+
 private fun String.compactForWalletMatching(): String =
-    uppercase().replace(Regex("[^A-Z0-9]"), "")
+    uppercase().replace(NON_ALPHANUMERIC, "")
 
 /**
  * Senders that belong to a bank. Guards against labelling utility or telecom senders as

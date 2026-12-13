@@ -38,7 +38,11 @@ object EncryptedTransactionBackup {
     private const val TAG_BITS = 128
     private const val KEY_BITS = 256
     private const val ITERATIONS = 210_000
-    private const val MAX_BACKUP_SIZE = 64 * 1024 * 1024
+    /** New backups are capped lower so encryption never needs multi-megabyte buffers. */
+    private const val MAX_BACKUP_SIZE = 8 * 1024 * 1024
+
+    /** Older, larger backups are still accepted when restoring. */
+    private const val MAX_BACKUP_READ_SIZE = 64 * 1024 * 1024
     private const val MAX_TRANSACTIONS = 200_000
     private const val MAX_TEXT_BYTES = 1_000_000
     private val MAGIC = "PESATRAQ".toByteArray(Charsets.US_ASCII)
@@ -330,7 +334,7 @@ object EncryptedTransactionBackup {
             val count = read(buffer)
             if (count < 0) break
             total += count
-            require(total <= MAX_BACKUP_SIZE) { "Backup file is too large" }
+            require(total <= MAX_BACKUP_READ_SIZE) { "Backup file is too large" }
             output.write(buffer, 0, count)
         }
         return output.toByteArray()

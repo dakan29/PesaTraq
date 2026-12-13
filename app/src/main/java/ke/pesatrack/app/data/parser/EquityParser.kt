@@ -59,7 +59,7 @@ class EquityParser : MessageParser {
     ): String {
         if (isWalletTransfer) {
             return walletRegex.find(body)?.value?.uppercase()
-                ?.replace(Regex("M-?PESA"), "M-PESA")
+                ?.replace(mpesaSpellingRegex, "M-PESA")
                 ?: "M-PESA"
         }
         val pattern = if (isCredit) creditPartyRegex else debitPartyRegex
@@ -72,14 +72,14 @@ class EquityParser : MessageParser {
         }
         return extracted
             ?.trim()?.trimEnd('.', ',', ';')
-            ?.replace(Regex("""\s+till\s+no\.?$""", RegexOption.IGNORE_CASE), "")
+            ?.replace(tillSuffixRegex, "")
             ?.takeIf { it.length in 2..80 && !dateLikeRegex.matches(it) }
             ?: reference?.takeIf { it.length in 2..80 }
             ?: "Equity Bank"
     }
 
     private fun looksLikeEquity(sender: String, body: String): Boolean {
-        val compactSender = sender.uppercase().replace(Regex("[^A-Z0-9]"), "")
+        val compactSender = sender.uppercase().replace(nonAlphanumericRegex, "")
         val trimmedBody = body.trimStart()
         return compactSender.contains("EQUITY") ||
             compactSender.contains("EQTY") ||
@@ -97,6 +97,9 @@ class EquityParser : MessageParser {
 
     private companion object {
         const val TRANSFERS_CATEGORY_ID = 25L
+        val mpesaSpellingRegex = Regex("M-?PESA")
+        val tillSuffixRegex = Regex("""\s+till\s+no\.?$""", RegexOption.IGNORE_CASE)
+        val nonAlphanumericRegex = Regex("[^A-Z0-9]")
         val creditWords = setOf(
             "credited", "received", "deposited", "deposit", "refund", "refunded",
             "reversal", "reversed"

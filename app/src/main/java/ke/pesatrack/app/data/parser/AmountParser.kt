@@ -14,10 +14,12 @@ object AmountParser {
         RegexOption.IGNORE_CASE
     )
 
+    private val numericSeparators = Regex("""[\s,\u00A0]""")
+
     fun parseCents(value: String): Long {
         val numericValue = value.trim()
             .replaceFirst(leadingCurrencyRegex, "")
-            .replace(Regex("""[\s,\u00A0]"""), "")
+            .replace(numericSeparators, "")
         val amount = numericValue.toBigDecimal()
         return amount.setScale(2, RoundingMode.UNNECESSARY)
             .movePointRight(2)

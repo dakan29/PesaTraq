@@ -8,29 +8,34 @@ The current Android build is available without an account or the Play Store:
 
 - **Download page and install guide:** <https://pesatraq.vercel.app>
 - **GitHub Pages mirror:** <https://dakan29.github.io/PesaTraq/>
-- **Direct APK:** <https://pesatraq.vercel.app/builds/PesaTraq-debug.apk>
+- **Universal APK (all ABIs):** <https://pesatraq.vercel.app/builds/PesaTraq-1.1-universal.apk>
+- **arm64-only APK (smaller):** <https://pesatraq.vercel.app/builds/PesaTraq-1.1-arm64.apk>
 - **Privacy policy (public):** <https://pesatraq.vercel.app/privacy.html>
-- **APK in this repository:** [`builds/PesaTraq-debug.apk`](./builds/PesaTraq-debug.apk)
 
 | | |
 |---|---|
-| Version | 1.0 (versionCode 1), debug-signed test build |
-| Size | About 37 MB |
+| Version | 1.1 (versionCode 2), release-signed, not debuggable |
+| Size | Universal about 21 MB; arm64 about 7 MB |
 | Requirements | Android 8.0 (API 26) or newer, SMS access |
 | Package | `ke.pesatrack.app` |
 | Permissions | `READ_SMS`, `RECEIVE_SMS`, notifications (Android 13+). No `INTERNET` permission. |
 
 To install on a phone:
 
-1. Open <https://pesatraq.vercel.app> on the Android phone and tap **Download for Android**. If Chrome warns about APK files, choose **Download anyway**.
-2. Open the downloaded `PesaTraq-debug.apk` from the notification or from **Files → Downloads**.
+1. Open <https://pesatraq.vercel.app> on the Android phone and tap **Download for Android**. If Chrome warns about APK files, choose **Download anyway**. The universal APK works on every supported ABI; the arm64-only APK is smaller for modern phones.
+2. Open the downloaded APK from the notification or from **Files → Downloads**.
 3. If Android blocks the install, allow **Install unknown apps** for the browser or Files app under **Settings → Apps → Special app access**, then tap **Install**.
 4. If Play Protect shows “Unsafe app blocked”, tap **More details → Install anyway**. This build is not distributed through Google Play.
 5. Open PesaTraQ, allow SMS access, then use **Settings → Read all available financial SMS**.
 
-Install a newer APK over the old one to update without losing data. Uninstalling erases the encrypted database, so create a backup first in **Settings → Create encrypted backup**.
+**Upgrading from version 1.0:** 1.0 was debug-signed, so Android will not install 1.1 over it. In 1.0, create a backup in **Settings → Create encrypted backup** and note the password. Then uninstall PesaTraQ, install 1.1, and restore the backup from **Settings**. From 1.1 onward, install newer APKs straight over the old version; do not uninstall first.
 
-The `builds/PesaTraq-release.apk` file is an older release-signed artifact and is not linked from the download page; use the debug build above unless you are testing a signed release.
+The checked-in APKs are [`builds/PesaTraq-1.1-universal.apk`](./builds/PesaTraq-1.1-universal.apk) and [`builds/PesaTraq-1.1-arm64.apk`](./builds/PesaTraq-1.1-arm64.apk).
+
+| APK | SHA-256 |
+|---|---|
+| Universal | `a23a0517bb2ffb83d58a769e20a4c3c4d28aba27abf1555c0778b5cb3054869b` |
+| arm64 | `55af52a1414943108d98902ae321321d384a073702ed187c0ffd6425802e8852` |
 
 ## Requirements
 
@@ -47,10 +52,15 @@ The `builds/PesaTraq-release.apk` file is an older release-signed artifact and i
 ./gradlew assembleDebug
 ```
 
-Install the debug APK on a connected device:
+ABI splits are enabled, so each variant produces a universal APK and an arm64-only APK:
+
+- Debug: `app/build/outputs/apk/debug/app-universal-debug.apk` and `app-arm64-v8a-debug.apk`
+- Release: `app/build/outputs/apk/release/app-universal-release.apk` and `app-arm64-v8a-release.apk`
+
+Install the universal debug APK on a connected device:
 
 ```sh
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-universal-debug.apk
 ```
 
 ## Create a Play release
@@ -79,7 +89,7 @@ The Android App Bundle is written to `app/build/outputs/bundle/release/`. Verify
 ## Store readiness
 
 - Package: `ke.pesatrack.app`
-- Current version: `1.0` (`versionCode` 1)
+- Current version: `1.1` (`versionCode` 2), release-signed and not debuggable
 - Minimum Android version: 8.0 (API 26)
 - Target SDK: 35
 - Requested sensitive permissions: `READ_SMS`, `RECEIVE_SMS`; notifications on Android 13+

@@ -28,15 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Analytics
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -77,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -147,18 +140,20 @@ import java.util.UUID
 private data class Tab(
     val route: String,
     val label: Int,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @DrawableRes val iconRes: Int,
     val navLabel: Int = label
 )
 
 private data class HomeData(
-    val transactions: List<TransactionEntity> = emptyList(),
+    val recentTransactions: List<TransactionEntity> = emptyList(),
+    val monthTransactions: List<TransactionEntity> = emptyList(),
     val categories: List<CategoryEntity> = emptyList(),
     val summary: PeriodSummary = PeriodSummary(0, 0, 0),
     val categorySpending: List<CategorySpend> = emptyList(),
     val budgets: List<BudgetEntity> = emptyList(),
     val goals: List<SavingsGoalEntity> = emptyList(),
     val recurring: List<RecurringItemEntity> = emptyList(),
+    val recurringCurrencies: Map<String, String> = emptyMap(),
     val wallet: WalletSnapshot = WalletSnapshot()
 ) {
     val expensesByCategory = categorySpending.associate { it.categoryId to it.totalCents }
@@ -188,11 +183,11 @@ fun PesaTrackRoot(
 ) {
     val navController = rememberNavController()
     val tabs = listOf(
-        Tab("home", R.string.tab_home, Icons.Default.Home),
-        Tab("transactions", R.string.tab_transactions, Icons.Default.SwapHoriz, R.string.tab_activity),
-        Tab("budgets", R.string.tab_budgets, Icons.Default.AccountBalanceWallet),
-        Tab("insights", R.string.tab_insights, Icons.Default.Analytics),
-        Tab("settings", R.string.tab_settings, Icons.Default.Settings)
+        Tab("home", R.string.tab_home, R.drawable.ic_home),
+        Tab("transactions", R.string.tab_transactions, R.drawable.ic_swap_horiz, R.string.tab_activity),
+        Tab("budgets", R.string.tab_budgets, R.drawable.ic_wallet),
+        Tab("insights", R.string.tab_insights, R.drawable.ic_analytics),
+        Tab("settings", R.string.tab_settings, R.drawable.ic_settings)
     )
     val backStack by navController.currentBackStackEntryAsState()
     val homeDetailRoutes = setOf("income", "wallets")
@@ -215,29 +210,35 @@ fun PesaTrackRoot(
     LaunchedEffect(refreshToken) {
         loading = true
         try {
-            val (start, end) = currentMonthRange()
-            val transactions = database.transactionDao().allVisible()
-            val categories = database.categoryDao().all()
-            RecurringDetector.detect(transactions, categories).forEach { detected ->
-                val existing = database.recurringItemDao().byCounterpartyKey(detected.counterpartyKey)
-                database.recurringItemDao().save(detected.copy(id = existing?.id ?: 0))
+            // Room queries and recurring detection are blocking, so keep the main thread
+            // free for composition while the dashboard is rebuilt.
+            data = withContext(Dispatchers.IO) {
+                val (start, end) = currentMonthRange()
+                val categories = database.categoryDao().all()
+                val candidates = database.transactionDao().recurringCandidates()
+                RecurringDetector.detect(candidates, categories).forEach { detected ->
+                    val existing = database.recurringItemDao().byCounterpartyKey(detected.counterpartyKey)
+                    database.recurringItemDao().save(detected.copy(id = existing?.id ?: 0))
+                }
+                // Stored items may predate the narrower Subscriptions/Utilities rule, so
+                // filter them here as well as during detection.
+                val recurringCategoryIds = categories
+                    .filter { RecurringDetector.isRecurringCategory(it) }
+                    .mapTo(hashSetOf()) { it.id }
+                HomeData(
+                    recentTransactions = database.transactionDao().recentVisible(5),
+                    monthTransactions = database.transactionDao().visibleByRange(start, end),
+                    categories = categories,
+                    summary = database.transactionDao().summary(start, end),
+                    categorySpending = database.transactionDao().expenseTotalsByCategory(start, end),
+                    budgets = database.budgetDao().all(),
+                    goals = database.savingsGoalDao().all(),
+                    recurring = database.recurringItemDao().active()
+                        .filter { it.categoryId in recurringCategoryIds },
+                    recurringCurrencies = candidates.associate { it.counterpartyKey to it.currency },
+                    wallet = WalletBalance.compute(database.transactionDao().walletBalanceRows())
+                )
             }
-            // Stored items may predate the narrower Subscriptions/Utilities rule, so
-            // filter them here as well as during detection.
-            val recurringCategoryIds = categories
-                .filter { RecurringDetector.isRecurringCategory(it) }
-                .mapTo(hashSetOf()) { it.id }
-            data = HomeData(
-                transactions = transactions,
-                categories = categories,
-                summary = database.transactionDao().summary(start, end),
-                categorySpending = database.transactionDao().expenseTotalsByCategory(start, end),
-                budgets = database.budgetDao().all(),
-                goals = database.savingsGoalDao().all(),
-                recurring = database.recurringItemDao().active()
-                    .filter { it.categoryId in recurringCategoryIds },
-                wallet = WalletBalance.compute(transactions)
-            )
         } catch (error: Exception) {
             Log.e("PesaTrack", "Failed to load dashboard data", error)
             snackbar.showSnackbar(context.getString(R.string.load_data_failed))
@@ -330,7 +331,12 @@ fun PesaTrackRoot(
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.label)) },
+                        icon = {
+                            Icon(
+                                painterResource(tab.iconRes),
+                                contentDescription = stringResource(tab.label)
+                            )
+                        },
                         label = {
                             Text(
                                 stringResource(tab.navLabel),
@@ -367,10 +373,10 @@ fun PesaTrackRoot(
                 IncomeScreen(data, loading) { navController.popBackStack() }
             }
             composable("wallets") {
-                WalletsScreen(data, loading) { navController.popBackStack() }
+                WalletsScreen(data, loading, database, refreshToken) { navController.popBackStack() }
             }
             composable("transactions") {
-                TransactionsScreen(data, loading, database, snackbar, scope) { refreshToken++ }
+                TransactionsScreen(data, loading, database, refreshToken, snackbar, scope) { refreshToken++ }
             }
             composable("budgets") {
                 BudgetsScreen(data, loading, database, snackbar) { refreshToken++ }
@@ -449,7 +455,7 @@ private fun HomeScreen(
                 SummaryTile(
                     title = stringResource(R.string.income),
                     cents = data.summary.incomeCents,
-                    icon = Icons.Default.ArrowDownward,
+                    iconRes = R.drawable.ic_arrow_downward,
                     positive = true,
                     onClick = onIncome,
                     modifier = Modifier.weight(1f)
@@ -457,14 +463,14 @@ private fun HomeScreen(
                 SummaryTile(
                     title = stringResource(R.string.expenses),
                     cents = data.summary.expenseCents,
-                    icon = Icons.Default.ArrowUpward,
+                    iconRes = R.drawable.ic_arrow_upward,
                     positive = false,
                     modifier = Modifier.weight(1f)
                 )
             }
             NetCard(data.summary)
             OutlinedButton(onClick = onWallets, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.wallet_breakdown), Modifier.padding(start = 8.dp))
             }
             val topSpending = data.categorySpending.take(3)
@@ -482,7 +488,7 @@ private fun HomeScreen(
                     Text(stringResource(R.string.view_all_transactions))
                 }
             }
-            data.transactions.take(5).forEach { transaction ->
+            data.recentTransactions.forEach { transaction ->
                 TransactionRow(transaction, data.categories)
             }
         }
@@ -504,23 +510,26 @@ private fun IncomeScreen(
     loading: Boolean,
     onBack: () -> Unit
 ) {
-    val (monthStart, monthEnd) = remember { currentMonthRange() }
-    val categoryKinds = data.categories.associate { it.id to it.kind }
-    val incomeTransactions = data.transactions
-        .filter {
-            it.timestamp in monthStart until monthEnd &&
-                it.currency.equals("KES", ignoreCase = true) &&
-                categoryKinds[it.categoryId] == CategoryKind.INCOME
-        }
-        .sortedByDescending { it.timestamp }
-    val totalIncome = incomeTransactions.sumOf { it.amountCents }
-    val grouped = incomeTransactions
-        .groupBy { it.categoryId }
-        .map { (categoryId, rows) ->
-            val category = data.categories.firstOrNull { it.id == categoryId }
-            IncomeGroup(category, rows, rows.sumOf { it.amountCents })
-        }
-        .sortedByDescending { it.totalCents }
+    val incomeTransactions = remember(data.monthTransactions, data.categories) {
+        val incomeCategoryIds = data.categories
+            .filter { it.kind == CategoryKind.INCOME }
+            .mapTo(hashSetOf()) { it.id }
+        data.monthTransactions
+            .filter {
+                it.currency.equals("KES", ignoreCase = true) && it.categoryId in incomeCategoryIds
+            }
+            .sortedByDescending { it.timestamp }
+    }
+    val totalIncome = remember(incomeTransactions) { incomeTransactions.sumOf { it.amountCents } }
+    val grouped = remember(incomeTransactions, data.categories) {
+        incomeTransactions
+            .groupBy { it.categoryId }
+            .map { (categoryId, rows) ->
+                val category = data.categories.firstOrNull { it.id == categoryId }
+                IncomeGroup(category, rows, rows.sumOf { it.amountCents })
+            }
+            .sortedByDescending { it.totalCents }
+    }
 
     ScreenColumn {
         DetailHeader(stringResource(R.string.income), onBack)
@@ -578,21 +587,37 @@ private data class IncomeGroup(
 private fun WalletsScreen(
     data: HomeData,
     loading: Boolean,
+    database: AppDatabase,
+    refreshToken: Int,
     onBack: () -> Unit
 ) {
     var allTime by remember { mutableStateOf(false) }
-    val (monthStart, monthEnd) = remember { currentMonthRange() }
-    val categoryKinds = data.categories.associate { it.id to it.kind }
-    val summaries = Wallet.values().mapNotNull { wallet ->
-        wallet.totalsFor(
-            transactions = data.transactions,
-            categoryKinds = categoryKinds,
-            start = if (allTime) null else monthStart,
-            end = if (allTime) null else monthEnd
-        )
+    var allTimeTransactions by remember { mutableStateOf<List<TransactionEntity>>(emptyList()) }
+    var allTimeLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(allTime, refreshToken) {
+        if (allTime) {
+            allTimeLoading = true
+            allTimeTransactions = withContext(Dispatchers.IO) {
+                database.transactionDao().visibleForWalletBreakdown()
+            }
+            allTimeLoading = false
+        }
     }
-    val totalIncome = summaries.sumOf { it.incomeCents }
-    val totalExpense = summaries.sumOf { it.expenseCents }
+    val (monthStart, monthEnd) = remember { currentMonthRange() }
+    val categoryKinds = remember(data.categories) { data.categories.associate { it.id to it.kind } }
+    val walletTransactions = if (allTime) allTimeTransactions else data.monthTransactions
+    val summaries = remember(walletTransactions, categoryKinds, allTime) {
+        Wallet.values().mapNotNull { wallet ->
+            wallet.totalsFor(
+                transactions = walletTransactions,
+                categoryKinds = categoryKinds,
+                start = if (allTime) null else monthStart,
+                end = if (allTime) null else monthEnd
+            )
+        }
+    }
+    val totalIncome = remember(summaries) { summaries.sumOf { it.incomeCents } }
+    val totalExpense = remember(summaries) { summaries.sumOf { it.expenseCents } }
 
     ScreenColumn {
         DetailHeader(stringResource(R.string.wallets_title), onBack)
@@ -614,7 +639,7 @@ private fun WalletsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         when {
-            loading -> CenterProgress()
+            loading || (allTime && allTimeLoading) -> CenterProgress()
             summaries.isEmpty() -> Card(Modifier.fillMaxWidth()) {
                 Text(
                     stringResource(R.string.wallets_empty),
@@ -751,7 +776,7 @@ private fun DetailHeader(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
             Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
+                painterResource(R.drawable.ic_arrow_back),
                 contentDescription = stringResource(R.string.back)
             )
         }
@@ -806,7 +831,7 @@ private fun WalletCard(wallet: WalletSnapshot) {
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, Modifier.size(20.dp))
+                Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, Modifier.size(20.dp))
                 Text(
                     stringResource(R.string.wallet_title),
                     Modifier.padding(start = 8.dp),
@@ -857,7 +882,7 @@ private fun WalletStat(label: String, cents: Long?) {
 private fun SummaryTile(
     title: String,
     cents: Long,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @DrawableRes iconRes: Int,
     positive: Boolean,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
@@ -868,7 +893,12 @@ private fun SummaryTile(
     ) {
         Column(Modifier.padding(MaterialTheme.spacing.medium)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                Icon(
+                    painterResource(iconRes),
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
                 Text(
                     title,
                     Modifier.padding(start = 6.dp),
@@ -986,6 +1016,7 @@ private fun TransactionsScreen(
     data: HomeData,
     loading: Boolean,
     database: AppDatabase,
+    refreshToken: Int,
     snackbar: SnackbarHostState,
     scope: kotlinx.coroutines.CoroutineScope,
     onChanged: () -> Unit
@@ -996,11 +1027,24 @@ private fun TransactionsScreen(
     }
     var search by remember { mutableStateOf("") }
     var showAddExpense by remember { mutableStateOf(false) }
+    var allTransactions by remember { mutableStateOf<List<TransactionEntity>>(emptyList()) }
+    var transactionsLoading by remember { mutableStateOf(true) }
     val context = LocalContext.current
-    val visibleTransactions = data.transactions.filter {
-        search.isBlank() || it.counterparty.contains(search, ignoreCase = true) ||
-            it.note.contains(search, ignoreCase = true) ||
-            it.reference.orEmpty().contains(search, ignoreCase = true)
+    LaunchedEffect(refreshToken) {
+        transactionsLoading = true
+        // The full history is only needed on this tab, so load it on demand and off the
+        // main thread instead of holding it for the whole session.
+        allTransactions = withContext(Dispatchers.IO) {
+            database.transactionDao().visibleForUi()
+        }
+        transactionsLoading = false
+    }
+    val visibleTransactions = remember(allTransactions, search) {
+        allTransactions.filter {
+            search.isBlank() || it.counterparty.contains(search, ignoreCase = true) ||
+                it.note.contains(search, ignoreCase = true) ||
+                it.reference.orEmpty().contains(search, ignoreCase = true)
+        }
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large),
@@ -1027,8 +1071,8 @@ private fun TransactionsScreen(
             )
         }
         when {
-            loading -> item { CenterProgress() }
-            data.transactions.isEmpty() -> item { Text(stringResource(R.string.transactions_empty_title)) }
+            transactionsLoading || loading -> item { CenterProgress() }
+            allTransactions.isEmpty() -> item { Text(stringResource(R.string.transactions_empty_title)) }
             visibleTransactions.isEmpty() -> item { Text(stringResource(R.string.no_matching_transactions)) }
             else -> items(visibleTransactions, key = { it.id }) { transaction ->
                 TransactionRow(
@@ -1339,10 +1383,10 @@ private fun TransactionRow(
         CategoryKind.EXPENSE -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.tertiary
     }
-    val icon = when (categoryEntity?.kind) {
-        CategoryKind.INCOME -> Icons.Default.ArrowDownward
-        CategoryKind.EXPENSE -> Icons.Default.ArrowUpward
-        else -> Icons.Default.SwapHoriz
+    val iconRes = when (categoryEntity?.kind) {
+        CategoryKind.INCOME -> R.drawable.ic_arrow_downward
+        CategoryKind.EXPENSE -> R.drawable.ic_arrow_upward
+        else -> R.drawable.ic_swap_horiz
     }
     Card(modifier.fillMaxWidth()) {
         Row(
@@ -1354,7 +1398,12 @@ private fun TransactionRow(
                 Modifier.size(40.dp).background(accent.copy(alpha = 0.12f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                Icon(
+                    painterResource(iconRes),
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1660,6 +1709,7 @@ private fun InsightsScreen(
     var periodLoadFailed by remember { mutableStateOf(false) }
     var invalidDateRange by remember { mutableStateOf(false) }
     var periodRange by remember { mutableStateOf<CalendarDateRange?>(null) }
+    var periodTransactions by remember { mutableStateOf<List<TransactionEntity>>(emptyList()) }
     var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
     var selectedCurrency by remember { mutableStateOf<String?>(null) }
 
@@ -1691,6 +1741,12 @@ private fun InsightsScreen(
                 range.startInclusiveMillis,
                 range.endExclusiveMillis
             )
+            periodTransactions = withContext(Dispatchers.IO) {
+                database.transactionDao().visibleByRange(
+                    range.startInclusiveMillis,
+                    range.endExclusiveMillis
+                )
+            }
         } catch (error: Exception) {
             Log.e("PesaTrack", "Could not load insights for selected dates", error)
             periodLoadFailed = true
@@ -1699,16 +1755,13 @@ private fun InsightsScreen(
         }
     }
 
-    val periodTransactions = periodRange?.let { range ->
-        data.transactions.filter {
-            it.timestamp >= range.startInclusiveMillis && it.timestamp < range.endExclusiveMillis
-        }
-    }.orEmpty()
-    val foreignCurrencyTotals = periodTransactions
-        .filter { !it.currency.equals("KES", ignoreCase = true) }
-        .groupBy { it.currency.uppercase() }
-        .mapValues { (_, list) -> list.sumOf { it.amountCents + it.feeCents } }
-        .toSortedMap()
+    val foreignCurrencyTotals = remember(periodTransactions) {
+        periodTransactions
+            .filter { !it.currency.equals("KES", ignoreCase = true) }
+            .groupBy { it.currency.uppercase() }
+            .mapValues { (_, list) -> list.sumOf { it.amountCents + it.feeCents } }
+            .toSortedMap()
+    }
     val selectedRangeLabel = when (period) {
         InsightsPeriod.CURRENT_MONTH -> stringResource(R.string.month_current)
         InsightsPeriod.PREVIOUS_MONTH -> stringResource(R.string.month_previous)
@@ -1829,10 +1882,7 @@ private fun InsightsScreen(
                     // Show the expense in the currency it was actually charged in, even
                     // though category totals stay in shillings. This keeps a ZAR card
                     // subscription labelled ZAR in Insights as it is in Activity.
-                    val currency = data.transactions
-                        .firstOrNull { it.counterpartyKey == item.counterpartyKey }
-                        ?.currency
-                        ?: "KES"
+                    val currency = data.recurringCurrencies[item.counterpartyKey] ?: "KES"
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(item.displayName, style = MaterialTheme.typography.titleMedium)
@@ -2039,9 +2089,9 @@ private fun SettingsScreen(
         if (uri != null) {
             scope.launch {
                 try {
-                    val transactions = database.transactionDao().allVisible()
-                    val categories = database.categoryDao().all().associateBy { it.id }
-                    withContext(Dispatchers.IO) {
+                    val exported = withContext(Dispatchers.IO) {
+                        val transactions = database.transactionDao().visibleForUi()
+                        val categories = database.categoryDao().all().associateBy { it.id }
                         context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
                             writer.appendLine(
                                 listOf(
@@ -2068,10 +2118,11 @@ private fun SettingsScreen(
                                 )
                             }
                         } ?: error("Unable to open the selected export destination")
+                        transactions.size
                     }
                     android.widget.Toast.makeText(
                         context,
-                        context.getString(R.string.export_complete, transactions.size),
+                        context.getString(R.string.export_complete, exported),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 } catch (error: Exception) {
@@ -2093,26 +2144,27 @@ private fun SettingsScreen(
         val passphrase = backupPassword.toCharArray()
         backupPassword = ""
         try {
-            val transactions = database.transactionDao().forBackup()
-            val goals = database.savingsGoalDao().all()
-            val goalContributions = goals.flatMap { database.goalContributionDao().forGoal(it.id) }
-            val snapshot = BackupSnapshot(
-                transactions = transactions,
-                budgets = database.budgetDao().all(),
-                goals = goals,
-                goalContributions = goalContributions,
-                recurring = database.recurringItemDao().active(),
-                senderNames = senderAllowlist.senders().sorted(),
-                budgetAlertsEnabled = budgetNotifications.isEnabled()
-            )
-            withContext(Dispatchers.IO) {
+            val backedUp = withContext(Dispatchers.IO) {
+                val transactions = database.transactionDao().forBackup()
+                val goals = database.savingsGoalDao().all()
+                val goalContributions = goals.flatMap { database.goalContributionDao().forGoal(it.id) }
+                val snapshot = BackupSnapshot(
+                    transactions = transactions,
+                    budgets = database.budgetDao().all(),
+                    goals = goals,
+                    goalContributions = goalContributions,
+                    recurring = database.recurringItemDao().active(),
+                    senderNames = senderAllowlist.senders().sorted(),
+                    budgetAlertsEnabled = budgetNotifications.isEnabled()
+                )
                 context.contentResolver.openOutputStream(uri)?.use { output ->
                     EncryptedTransactionBackup.write(snapshot, passphrase, output)
                 } ?: error("Unable to open the selected backup destination")
+                transactions.size
             }
             android.widget.Toast.makeText(
                 context,
-                context.getString(R.string.backup_complete, transactions.size),
+                context.getString(R.string.backup_complete, backedUp),
                 android.widget.Toast.LENGTH_LONG
             ).show()
         } catch (error: Exception) {

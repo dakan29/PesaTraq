@@ -27,9 +27,65 @@ interface TransactionDao {
     @Query(
         """SELECT * FROM transactions
            WHERE hidden = 0 AND duplicateOfId IS NULL
+           ORDER BY timestamp DESC, id DESC
+           LIMIT :limit"""
+    )
+    suspend fun recentVisible(limit: Int): List<TransactionEntity>
+
+    /**
+     * The Activity tab lists the full history, but it never renders the original SMS body.
+     * Blanking it in SQL keeps a few thousand message bodies out of the Java heap.
+     */
+    @Query(
+        """SELECT id, code, sender, source, type, amountCents, feeCents, balanceCents,
+                  counterparty, counterpartyKey, reference, categoryId, note, timestamp,
+                  smsId, '' AS rawBody, dedupeKey, duplicateOfId, userEdited, hidden,
+                  createdAt, currency
+           FROM transactions
+           WHERE hidden = 0 AND duplicateOfId IS NULL
            ORDER BY timestamp DESC, id DESC"""
     )
-    suspend fun allVisible(): List<TransactionEntity>
+    suspend fun visibleForUi(): List<TransactionEntity>
+
+    /**
+     * Wallet classification looks at the SMS body for PesaLink notices, so this on-demand
+     * query keeps it only for the wallet breakdown screen.
+     */
+    @Query(
+        """SELECT * FROM transactions
+           WHERE hidden = 0 AND duplicateOfId IS NULL
+           ORDER BY timestamp DESC, id DESC"""
+    )
+    suspend fun visibleForWalletBreakdown(): List<TransactionEntity>
+
+    /**
+     * Only the rows WalletBalance needs: balance snapshots, Fuliza activity and messages
+     * that report an outstanding balance. This avoids loading the whole MPESA history.
+     */
+    @Query(
+        """SELECT * FROM transactions
+           WHERE source = 'MPESA' AND hidden = 0 AND duplicateOfId IS NULL
+             AND (balanceCents IS NOT NULL
+                  OR type IN ('FULIZA_DRAW', 'FULIZA_REPAY')
+                  OR rawBody LIKE '%outstanding%')
+           ORDER BY timestamp, id"""
+    )
+    suspend fun walletBalanceRows(): List<TransactionEntity>
+
+    /**
+     * Recurring detection only considers the Subscriptions and Utilities categories, so
+     * narrow the scan in SQL instead of walking every transaction.
+     */
+    @Query(
+        """SELECT transactions.* FROM transactions
+           INNER JOIN categories ON categories.id = transactions.categoryId
+           WHERE categories.kind = 'EXPENSE'
+             AND categories.name IN ('Subscriptions', 'Utilities')
+             AND transactions.hidden = 0 AND transactions.duplicateOfId IS NULL
+             AND transactions.amountCents > 0
+           ORDER BY transactions.timestamp, transactions.id"""
+    )
+    suspend fun recurringCandidates(): List<TransactionEntity>
 
     @Query("SELECT * FROM transactions WHERE duplicateOfId IS NULL ORDER BY timestamp DESC, id DESC")
     suspend fun forBackup(): List<TransactionEntity>

@@ -216,7 +216,7 @@
           budgets and savings goals. Your messages never leave the device.
         </p>
         <div class="cta-row">
-          <a class="btn" href="builds/PesaTraq-debug.apk" download="PesaTraq-debug.apk">
+          <a class="btn" href="builds/PesaTraq-1.1-universal.apk" download="PesaTraq-1.1-universal.apk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
             </svg>
@@ -225,13 +225,18 @@
           <a class="btn secondary" href="#install">How to install</a>
         </div>
         <ul class="meta">
-          <li>Version 1.0 (debug build)</li>
-          <li>About 37 MB</li>
+          <li>Version 1.1 (signed release build)</li>
+          <li>About 21 MB · 7 MB arm64</li>
           <li>Android 8.0 or newer</li>
           <li>No account needed</li>
         </ul>
+        <p class="sub" style="margin:14px 0 0">
+          On a 64-bit ARM phone you can save space with the
+          <a href="builds/PesaTraq-1.1-arm64.apk" download="PesaTraq-1.1-arm64.apk">arm64-only build (7 MB)</a>.
+          It has the same features.
+        </p>
         <p class="notice">
-          <strong>Test build, not from Google Play.</strong> Because it is installed manually,
+          <strong>Manual install, not from Google Play.</strong> Because it is installed manually,
           Android may show a “blocked by Play Protect” or “unsafe app” warning.
           That is expected — see <a href="#play-protect">step 4</a>.
         </p>
@@ -259,7 +264,7 @@
         </li>
         <li>
           <h3>Open the downloaded file</h3>
-          <p>Tap the download notification, or open your <strong>Files</strong> app and go to <span class="path">Downloads → PesaTraq-debug.apk</span>.</p>
+          <p>Tap the download notification, or open your <strong>Files</strong> app, go to <span class="path">Downloads</span>, and tap the PesaTraQ APK you just downloaded.</p>
         </li>
         <li>
           <h3>Allow installs from this source</h3>
@@ -278,17 +283,18 @@
 
     <section class="block" aria-labelledby="update-title">
       <h2 id="update-title">Updating and reinstalling</h2>
-      <p class="sub">Install a newer APK straight over the old one — same package, same signing key, so your transactions, budgets and goals stay in place.</p>
+      <p class="sub">Version 1.1 is the first release-signed build. From this version onward, newer APKs install straight over the old one and keep your data.</p>
       <div class="grid2">
         <div class="card">
-          <h3>To update</h3>
+          <h3>Updating from 1.1 or newer</h3>
           <p>Download the latest APK and open it. Android will offer to update PesaTraQ instead of installing a second copy. Do not uninstall first.</p>
         </div>
         <div class="card">
-          <h3>Before you uninstall</h3>
-          <p>Your database is encrypted and lives only on this phone. Uninstalling erases it. Create a backup first in <strong>Settings → Create encrypted backup</strong> and keep the password safe.</p>
+          <h3>Upgrading from version 1.0</h3>
+          <p>1.0 was signed with a test key, so Android will not install 1.1 over it. In 1.0, open <strong>Settings → Create encrypted backup</strong> and note the password. Then uninstall PesaTraQ, install 1.1, and restore the backup from <strong>Settings</strong>.</p>
         </div>
       </div>
+      <p class="sub" style="margin-top:18px;margin-bottom:0">Uninstalling erases the encrypted database. Without a backup, the data cannot be recovered.</p>
     </section>
 
     <section class="block" id="privacy">
@@ -369,13 +375,13 @@
       <details>
         <summary>The file downloads but will not open</summary>
         <div class="answer">
-          <p>Open your <strong>Files</strong> app, go to <strong>Downloads</strong>, and tap <code>PesaTraq-debug.apk</code> there. Some browsers cannot launch installers directly. Make sure “Install unknown apps” is allowed for Files as well as your browser.</p>
+          <p>Open your <strong>Files</strong> app, go to <strong>Downloads</strong>, and tap the downloaded <code>PesaTraq-1.1-universal.apk</code> or <code>PesaTraq-1.1-arm64.apk</code> there. Some browsers cannot launch installers directly. Make sure “Install unknown apps” is allowed for Files as well as your browser.</p>
         </div>
       </details>
       <details>
         <summary>“App not installed” or “package appears to be invalid”</summary>
         <div class="answer">
-          <p>Check that you have at least 100 MB free and that you are on Android 8.0 or newer. If an older PesaTraQ copy from a different source is installed, Android may refuse the update because the signing keys differ. Back up your data first, then uninstall the old copy and install this one.</p>
+          <p>Check that you have at least 100 MB free and that you are on Android 8.0 or newer. If an older PesaTraQ copy from a different source is installed, Android may refuse the update because the signing keys differ. Back up your data first, then uninstall the old copy and install this one. If you are upgrading from version 1.0, follow <a href="#update-title">Updating and reinstalling</a> above.</p>
         </div>
       </details>
       <details>
@@ -391,9 +397,9 @@
         </div>
       </details>
       <details>
-        <summary>Why is this a “debug” build?</summary>
+        <summary>Is this a signed release build?</summary>
         <div class="answer">
-          <p>It is the current test build, signed with the project’s debug key and not yet published on Google Play. It is fully functional, but Google Play may still show it as unknown. A Play release will be offered once the store listing is ready.</p>
+          <p>Yes. Version 1.1 is signed with the PesaTraQ release key and is not debuggable. It is still distributed directly rather than through Google Play, so Play Protect may show it as an unknown app.</p>
         </div>
       </details>
     </section>
@@ -403,10 +409,10 @@
 <footer class="site">
   <div class="wrap foot-grid">
     <p style="margin:0">
-      <strong>PesaTraQ</strong> · Your money, clearly. · Version 1.0 · Updated 12 December 2026
+      <strong>PesaTraQ</strong> · Your money, clearly. · Version 1.1 · Updated 13 December 2026
     </p>
     <div class="foot-links">
-      <a href="builds/PesaTraq-debug.apk" download>Download APK</a>
+      <a href="builds/PesaTraq-1.1-universal.apk" download>Download APK</a>
       <a href="https://github.com/dakan29/PesaTraq" rel="noopener">Source code</a>
       <a href="privacy.html">Privacy policy</a>
       <a href="mailto:dakan29@yahoo.com?subject=PesaTraQ%20wish%20list">Feedback</a>

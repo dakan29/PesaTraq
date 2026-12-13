@@ -20,7 +20,7 @@ import androidx.room.TypeConverters
         UnparsedMessageEntity::class
     ],
     version = 2,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

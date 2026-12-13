@@ -1,6 +1,7 @@
 package ke.pesatrack.app
 
 import android.app.Application
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -13,7 +14,13 @@ class PesaTrackApp : Application() {
     override fun onCreate() {
         super.onCreate()
         System.loadLibrary("sqlcipher")
-        val reconcile = PeriodicWorkRequestBuilder<ReconcileWorker>(6, TimeUnit.HOURS).build()
+        val constraints = Constraints.Builder()
+            .setRequiresBatteryNotLow(true)
+            .setRequiresStorageNotLow(true)
+            .build()
+        val reconcile = PeriodicWorkRequestBuilder<ReconcileWorker>(6, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .build()
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             RECONCILE_WORK,
             ExistingPeriodicWorkPolicy.KEEP,

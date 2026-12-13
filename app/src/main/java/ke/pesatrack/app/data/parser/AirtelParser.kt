@@ -23,10 +23,8 @@ class AirtelParser : MessageParser {
             amountCents = AmountParser.parseCents(amountText),
             counterparty = counterparty.ifEmpty { if (type == TxType.AIRTIME) "Airtime" else "Airtel Money" },
             reference = groups.namedGroup("reference") ?: counterparty.phoneReference(),
-            feeCents = Regex(
-                """(?:fee|charge)\s*:?\s*(?<fee>(?:Kshs?|KES)\.?\s*[\d,]+(?:\.\d{1,2})?)""",
-                RegexOption.IGNORE_CASE
-            ).find(body)?.groups?.get("fee")?.value?.let(AmountParser::parseCents) ?: 0L
+            feeCents = feeRegex.find(body)?.groups?.get("fee")?.value
+                ?.let(AmountParser::parseCents) ?: 0L
         )
         return ParseResult.Success(tx)
     }
@@ -35,6 +33,11 @@ class AirtelParser : MessageParser {
         const val AMOUNT = """(?:Kshs?|KES)\.?\s*[\d,]+(?:\.\d{1,2})?"""
         const val DATE = """(?<date>\d{1,2}/\d{1,2}/\d{2,4})\s+at\s+(?<time>\d{1,2}:\d{2}\s?[AP]M)"""
         const val ID = """(?:(?:Transaction\s+ID|Txn)\s*:?\s*)?(?<code>[A-Z0-9]{10})"""
+
+        val feeRegex = Regex(
+            """(?:fee|charge)\s*:?\s*(?<fee>(?:Kshs?|KES)\.?\s*[\d,]+(?:\.\d{1,2})?)""",
+            RegexOption.IGNORE_CASE
+        )
 
         val formats = listOf(
             TxType.RECEIVED to Regex(
