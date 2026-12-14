@@ -13,7 +13,7 @@ Complete this declaration in Play Console for the exact release being reviewed. 
 
 PesaTraQ is a personal-finance app. With the user's permission, the user can import available inbox messages from financial sender addresses in an editable allowlist. The app also processes new SMS messages from allowlisted financial senders to add transaction alerts to the on-device ledger. The app extracts transaction details such as amount, date, sender/counterparty, and balance for budgeting and financial summaries. Messages from addresses outside the allowlist are excluded from app import/processing.
 
-Financial messages and transaction data are processed on the device. The app declares no Internet permission and does not transmit this data to the developer or third parties. Transaction records are stored in the app's encrypted local database. A user may create a password-encrypted backup or export a CSV to a location selected through Android's document picker; a CSV export is not encrypted by the app.
+Financial messages, transaction data and manually added or imported income data (CSV/TXT statements, payslips and profit-and-loss files) are processed on the device. The app declares no Internet permission and does not transmit this data to the developer or third parties. Transaction and income records are stored in the app's encrypted local database. A user may create a password-encrypted backup or export a CSV to a location selected through Android's document picker; a CSV export is not encrypted by the app.
 
 ## Reviewer access and demonstration
 
@@ -23,7 +23,7 @@ Before submission:
 2. Provide concise steps to grant SMS permission, allow a financial sender, start an import, and inspect imported transactions.
 3. Use a sanitized sample inbox/device for the review. Do not provide real financial messages or personal data in review materials.
 4. Explain the import button and live SMS receiver behavior, and provide a short screen recording if the declaration flow requests one.
-5. Confirm that permission denial does not cause repeated prompts and that core non-SMS app features remain accessible.
+5. Confirm that permission denial does not cause repeated prompts and that core non-SMS app features (manual income entry, freedom planning and local alerts) remain accessible.
 
 ## Policy and release checks
 

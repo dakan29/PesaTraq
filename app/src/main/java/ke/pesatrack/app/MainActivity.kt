@@ -14,6 +14,7 @@ import ke.pesatrack.app.data.db.AppDatabase
 import ke.pesatrack.app.data.settings.ThemeState
 import ke.pesatrack.app.data.sms.SenderAllowlist
 import ke.pesatrack.app.data.sms.BudgetNotifications
+import ke.pesatrack.app.data.alerts.AlertNotifications
 import ke.pesatrack.app.data.sms.SmsMessageStore
 import ke.pesatrack.app.data.sms.SmsReader
 import ke.pesatrack.app.data.sms.ImportState
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var smsMessageStore: SmsMessageStore
     @Inject lateinit var senderAllowlist: SenderAllowlist
     @Inject lateinit var budgetNotifications: BudgetNotifications
+    @Inject lateinit var alertNotifications: AlertNotifications
     @Inject lateinit var importState: ImportState
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,6 +49,7 @@ class MainActivity : ComponentActivity() {
                     smsMessageStore,
                     senderAllowlist,
                     budgetNotifications,
+                    alertNotifications,
                     importState,
                     themeState = themeState,
                     darkTheme = darkTheme

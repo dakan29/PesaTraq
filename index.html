@@ -213,10 +213,12 @@
         <p class="lede">
           PesaTraQ turns the financial SMS already on your phone — M-PESA, Airtel Money,
           PesaLink, Equitel and bank alerts — into one clear ledger, monthly dashboard,
-          budgets and savings goals. Your messages never leave the device.
+          budgets and savings goals. Version 1.2 adds an offline income ledger, statement
+          import, a financial-freedom projection with what-if sliders, and smart money
+          alerts. Your messages, documents and income never leave the device.
         </p>
         <div class="cta-row">
-          <a class="btn" href="builds/PesaTraq-1.1-universal.apk" download="PesaTraq-1.1-universal.apk">
+          <a class="btn" href="builds/PesaTraq-1.2-universal.apk" download="PesaTraq-1.2-universal.apk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
             </svg>
@@ -225,14 +227,14 @@
           <a class="btn secondary" href="#install">How to install</a>
         </div>
         <ul class="meta">
-          <li>Version 1.1 (signed release build)</li>
-          <li>About 21 MB · 7 MB arm64</li>
+          <li>Version 1.2 (signed release build)</li>
+          <li>About 21.5 MB · 7.2 MB arm64</li>
           <li>Android 8.0 or newer</li>
           <li>No account needed</li>
         </ul>
         <p class="sub" style="margin:14px 0 0">
           On a 64-bit ARM phone you can save space with the
-          <a href="builds/PesaTraq-1.1-arm64.apk" download="PesaTraq-1.1-arm64.apk">arm64-only build (7 MB)</a>.
+          <a href="builds/PesaTraq-1.2-arm64.apk" download="PesaTraq-1.2-arm64.apk">arm64-only build (7.2 MB)</a>.
           It has the same features.
         </p>
         <p class="notice">
@@ -283,15 +285,15 @@
 
     <section class="block" aria-labelledby="update-title">
       <h2 id="update-title">Updating and reinstalling</h2>
-      <p class="sub">Version 1.1 is the first release-signed build. From this version onward, newer APKs install straight over the old one and keep your data.</p>
+      <p class="sub">Version 1.1 introduced the release signature. From 1.1 onward, newer APKs such as 1.2 install straight over the old one and keep your data.</p>
       <div class="grid2">
         <div class="card">
           <h3>Updating from 1.1 or newer</h3>
-          <p>Download the latest APK and open it. Android will offer to update PesaTraQ instead of installing a second copy. Do not uninstall first.</p>
+          <p>Download the latest APK and open it. Android will offer to update PesaTraQ instead of installing a second copy. Do not uninstall first. Your transactions, budgets, goals and income data are kept, and backups made in 1.1 restore into 1.2.</p>
         </div>
         <div class="card">
           <h3>Upgrading from version 1.0</h3>
-          <p>1.0 was signed with a test key, so Android will not install 1.1 over it. In 1.0, open <strong>Settings → Create encrypted backup</strong> and note the password. Then uninstall PesaTraQ, install 1.1, and restore the backup from <strong>Settings</strong>.</p>
+          <p>1.0 was signed with a test key, so Android will not install 1.1 or 1.2 over it. In 1.0, open <strong>Settings → Create encrypted backup</strong> and note the password. Then uninstall PesaTraQ, install 1.2, and restore the backup from <strong>Settings</strong>.</p>
         </div>
       </div>
       <p class="sub" style="margin-top:18px;margin-bottom:0">Uninstalling erases the encrypted database. Without a backup, the data cannot be recovered.</p>
@@ -311,7 +313,7 @@
         </li>
         <li>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H5.2L4 17.2z"/></svg>
-          <span>Only SMS from your sender allowlist is read. Kenya Power and Safaricom are included by default.</span>
+          <span>Only SMS from your sender allowlist is read. Kenya Power and Safaricom are included by default. Imported income documents are parsed on the phone and the original file is not kept.</span>
         </li>
         <li>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
@@ -345,6 +347,9 @@
             <li>Per-wallet breakdown and combined totals</li>
             <li>Category and currency drill-downs in Insights</li>
             <li>Budgets, alerts and savings goals</li>
+            <li>Income ledger with manual entry and CSV/TXT statement, payslip and P&amp;L import</li>
+            <li>Financial-freedom number, projections, what-if sliders and debt payoff plans</li>
+            <li>Spending alerts for budgets, pace, income and the 50/30/20 split</li>
             <li>Searchable transaction ledger with manual entries</li>
             <li>CSV export and password-encrypted backup</li>
           </ul>
@@ -375,7 +380,7 @@
       <details>
         <summary>The file downloads but will not open</summary>
         <div class="answer">
-          <p>Open your <strong>Files</strong> app, go to <strong>Downloads</strong>, and tap the downloaded <code>PesaTraq-1.1-universal.apk</code> or <code>PesaTraq-1.1-arm64.apk</code> there. Some browsers cannot launch installers directly. Make sure “Install unknown apps” is allowed for Files as well as your browser.</p>
+          <p>Open your <strong>Files</strong> app, go to <strong>Downloads</strong>, and tap the downloaded <code>PesaTraq-1.2-universal.apk</code> or <code>PesaTraq-1.2-arm64.apk</code> there. Some browsers cannot launch installers directly. Make sure “Install unknown apps” is allowed for Files as well as your browser.</p>
         </div>
       </details>
       <details>
@@ -387,7 +392,7 @@
       <details>
         <summary>No transactions appear after installing</summary>
         <div class="answer">
-          <p>Grant SMS access, then open <strong>Settings</strong> and tap <strong>Read all available financial SMS</strong>. If a bank is still missing, add its sender name to the allowlist. Kenya Power and Safaricom are read automatically.</p>
+          <p>Grant SMS access, then open <strong>Settings</strong> and tap <strong>Read all available financial SMS</strong>. If a bank is still missing, add its sender name to the allowlist. Kenya Power and Safaricom are read automatically. You can also use the app without SMS access by adding income manually.</p>
         </div>
       </details>
       <details>
@@ -397,9 +402,15 @@
         </div>
       </details>
       <details>
+        <summary>Can PesaTraQ read PDF or photo documents?</summary>
+        <div class="answer">
+          <p>Not yet. Version 1.2 parses CSV and TXT bank statements, text payslips and profit-and-loss files fully on the phone. Taking a photo saves the entry with the document type so you can type the amounts in manually. PDF and photo OCR are deferred to keep the app offline with no Internet permission.</p>
+        </div>
+      </details>
+      <details>
         <summary>Is this a signed release build?</summary>
         <div class="answer">
-          <p>Yes. Version 1.1 is signed with the PesaTraQ release key and is not debuggable. It is still distributed directly rather than through Google Play, so Play Protect may show it as an unknown app.</p>
+          <p>Yes. Version 1.2 is signed with the PesaTraQ release key and is not debuggable. It is still distributed directly rather than through Google Play, so Play Protect may show it as an unknown app.</p>
         </div>
       </details>
     </section>
@@ -409,10 +420,10 @@
 <footer class="site">
   <div class="wrap foot-grid">
     <p style="margin:0">
-      <strong>PesaTraQ</strong> · Your money, clearly. · Version 1.1 · Updated 13 December 2026
+      <strong>PesaTraQ</strong> · Your money, clearly. · Version 1.2 · Updated 14 December 2026
     </p>
     <div class="foot-links">
-      <a href="builds/PesaTraq-1.1-universal.apk" download>Download APK</a>
+      <a href="builds/PesaTraq-1.2-universal.apk" download>Download APK</a>
       <a href="https://github.com/dakan29/PesaTraq" rel="noopener">Source code</a>
       <a href="privacy.html">Privacy policy</a>
       <a href="mailto:dakan29@yahoo.com?subject=PesaTraQ%20wish%20list">Feedback</a>

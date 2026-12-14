@@ -32,7 +32,7 @@ object DatabaseModule {
         val passphrase = runBlocking { keyProvider.passphrase() }
         return Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
             .openHelperFactory(SupportOpenHelperFactory(passphrase))
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .addCallback(SeedDatabaseCallback())
             .build()
     }
@@ -104,6 +104,98 @@ object DatabaseModule {
             db.execSQL(
                 "CREATE UNIQUE INDEX IF NOT EXISTS `index_transactions_dedupeKey` " +
                     "ON `transactions` (`dedupeKey`)"
+            )
+        }
+    }
+
+    /** Adds the income ledger, freedom plan, debts and alert snooze state. */
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS `income_entries` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `amountCents` INTEGER NOT NULL,
+                    `currency` TEXT NOT NULL,
+                    `timestamp` INTEGER NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `recurring` INTEGER NOT NULL,
+                    `includedInIncome` INTEGER NOT NULL,
+                    `source` TEXT NOT NULL,
+                    `documentId` INTEGER,
+                    `sourceText` TEXT NOT NULL,
+                    `confidence` REAL NOT NULL,
+                    `createdAt` INTEGER NOT NULL
+                )"""
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_income_entries_timestamp` " +
+                    "ON `income_entries` (`timestamp`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_income_entries_documentId` " +
+                    "ON `income_entries` (`documentId`)"
+            )
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS `income_documents` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `type` TEXT NOT NULL,
+                    `issuer` TEXT NOT NULL,
+                    `periodStart` INTEGER,
+                    `periodEnd` INTEGER,
+                    `fileName` TEXT NOT NULL,
+                    `contentHash` TEXT NOT NULL,
+                    `ocrConfidence` REAL NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `source` TEXT NOT NULL,
+                    `entryCount` INTEGER NOT NULL,
+                    `createdAt` INTEGER NOT NULL
+                )"""
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_income_documents_contentHash` " +
+                    "ON `income_documents` (`contentHash`)"
+            )
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS `freedom_profile` (
+                    `id` INTEGER PRIMARY KEY NOT NULL,
+                    `age` INTEGER NOT NULL,
+                    `targetAge` INTEGER NOT NULL,
+                    `savingsCents` INTEGER NOT NULL,
+                    `investmentsCents` INTEGER NOT NULL,
+                    `targetMonthlySpendCents` INTEGER NOT NULL,
+                    `returnRatePercent` REAL NOT NULL,
+                    `inflationRatePercent` REAL NOT NULL,
+                    `withdrawalRatePercent` REAL NOT NULL,
+                    `needsPercent` INTEGER NOT NULL,
+                    `wantsPercent` INTEGER NOT NULL,
+                    `savingsPercent` INTEGER NOT NULL,
+                    `emergencyMonths` INTEGER NOT NULL,
+                    `payoffStrategy` TEXT NOT NULL,
+                    `alertsEnabled` INTEGER NOT NULL,
+                    `quietStartHour` INTEGER NOT NULL,
+                    `quietEndHour` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL
+                )"""
+            )
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS `debts` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `balanceCents` INTEGER NOT NULL,
+                    `annualRatePercent` REAL NOT NULL,
+                    `minimumPaymentCents` INTEGER NOT NULL,
+                    `createdAt` INTEGER NOT NULL
+                )"""
+            )
+            db.execSQL(
+                """CREATE TABLE IF NOT EXISTS `alert_states` (
+                    `alertKey` TEXT PRIMARY KEY NOT NULL,
+                    `level` TEXT NOT NULL,
+                    `snoozedUntil` INTEGER NOT NULL,
+                    `snoozeCount` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL
+                )"""
             )
         }
     }

@@ -2,6 +2,7 @@ package ke.pesatrack.app.data.db
 
 import androidx.room.TypeConverter
 import ke.pesatrack.app.domain.CategoryKind
+import ke.pesatrack.app.domain.IncomeCategory
 import ke.pesatrack.app.domain.MatchType
 import ke.pesatrack.app.domain.RuleOrigin
 import ke.pesatrack.app.domain.TxSource
@@ -25,6 +26,12 @@ class Converters {
 
     @TypeConverter
     fun kindToString(value: CategoryKind): String = value.name
+
+    @TypeConverter
+    fun incomeCategoryFromString(value: String): IncomeCategory = enumValueOf(value)
+
+    @TypeConverter
+    fun incomeCategoryToString(value: IncomeCategory): String = value.name
 
     @TypeConverter
     fun matchTypeFromString(value: String): MatchType = enumValueOf(value)

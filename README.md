@@ -1,6 +1,6 @@
 # PesaTraQ
 
-PesaTraQ is an offline-first Android personal-finance app for organizing financial SMS messages into a transaction ledger, monthly dashboard, configurable-period insights, budgets, and savings goals. Transaction data stays on the device.
+PesaTraQ is an offline-first Android personal-finance app for organizing financial SMS messages into a transaction ledger, monthly dashboard, configurable-period insights, budgets, and savings goals. Version 1.2 adds an offline income ledger, on-device CSV/TXT statement, payslip and profit-and-loss import, a financial-freedom projection with what-if sliders and debt payoff plans, and money alerts. Transaction and income data stay on the device.
 
 ## Download and install
 
@@ -8,17 +8,17 @@ The current Android build is available without an account or the Play Store:
 
 - **Download page and install guide:** <https://pesatraq.vercel.app>
 - **GitHub Pages mirror:** <https://dakan29.github.io/PesaTraq/>
-- **Universal APK (all ABIs):** <https://pesatraq.vercel.app/builds/PesaTraq-1.1-universal.apk>
-- **arm64-only APK (smaller):** <https://pesatraq.vercel.app/builds/PesaTraq-1.1-arm64.apk>
+- **Universal APK (all ABIs):** <https://pesatraq.vercel.app/builds/PesaTraq-1.2-universal.apk>
+- **arm64-only APK (smaller):** <https://pesatraq.vercel.app/builds/PesaTraq-1.2-arm64.apk>
 - **Privacy policy (public):** <https://pesatraq.vercel.app/privacy.html>
 
 | | |
 |---|---|
-| Version | 1.1 (versionCode 2), release-signed, not debuggable |
-| Size | Universal about 21 MB; arm64 about 7 MB |
-| Requirements | Android 8.0 (API 26) or newer, SMS access |
+| Version | 1.2 (versionCode 3), release-signed, not debuggable |
+| Size | Universal about 21.5 MB; arm64 about 7.2 MB |
+| Requirements | Android 8.0 (API 26) or newer; SMS access is optional |
 | Package | `ke.pesatrack.app` |
-| Permissions | `READ_SMS`, `RECEIVE_SMS`, notifications (Android 13+). No `INTERNET` permission. |
+| Permissions | `READ_SMS`, `RECEIVE_SMS`, notifications (Android 13+). No `INTERNET` permission or storage/camera permission. |
 
 To install on a phone:
 
@@ -26,16 +26,16 @@ To install on a phone:
 2. Open the downloaded APK from the notification or from **Files → Downloads**.
 3. If Android blocks the install, allow **Install unknown apps** for the browser or Files app under **Settings → Apps → Special app access**, then tap **Install**.
 4. If Play Protect shows “Unsafe app blocked”, tap **More details → Install anyway**. This build is not distributed through Google Play.
-5. Open PesaTraQ, allow SMS access, then use **Settings → Read all available financial SMS**.
+5. Open PesaTraQ. SMS access is optional: grant it and use **Settings → Read all available financial SMS** for message import, or skip it and add income manually from the home screen.
 
-**Upgrading from version 1.0:** 1.0 was debug-signed, so Android will not install 1.1 over it. In 1.0, create a backup in **Settings → Create encrypted backup** and note the password. Then uninstall PesaTraQ, install 1.1, and restore the backup from **Settings**. From 1.1 onward, install newer APKs straight over the old version; do not uninstall first.
+**Upgrading from version 1.0:** 1.0 was debug-signed, so Android will not install release-signed builds over it. In 1.0, create a backup in **Settings → Create encrypted backup** and note the password. Then uninstall PesaTraQ, install 1.2, and restore the backup from **Settings**. From 1.1 onward, install newer APKs straight over the old version; do not uninstall first. Encrypted backups from 1.1 restore into 1.2, including budgets, goals and recurring items, and 1.2 backups also include income entries, documents metadata, the freedom plan and debts.
 
-The checked-in APKs are [`builds/PesaTraq-1.1-universal.apk`](./builds/PesaTraq-1.1-universal.apk) and [`builds/PesaTraq-1.1-arm64.apk`](./builds/PesaTraq-1.1-arm64.apk).
+The checked-in APKs are [`builds/PesaTraq-1.2-universal.apk`](./builds/PesaTraq-1.2-universal.apk) and [`builds/PesaTraq-1.2-arm64.apk`](./builds/PesaTraq-1.2-arm64.apk).
 
 | APK | SHA-256 |
 |---|---|
-| Universal | `a23a0517bb2ffb83d58a769e20a4c3c4d28aba27abf1555c0778b5cb3054869b` |
-| arm64 | `55af52a1414943108d98902ae321321d384a073702ed187c0ffd6425802e8852` |
+| Universal | `6a910aaed3dc54d1e287c14fb20a7bdaa58e15637d16ebcf1320dc168f746c52` |
+| arm64 | `26a8e435e4e1caedbf9dfe3401d4ac1f9c84a937e0b25c7a9d235e0657964c73` |
 
 ## Requirements
 
@@ -89,7 +89,7 @@ The Android App Bundle is written to `app/build/outputs/bundle/release/`. Verify
 ## Store readiness
 
 - Package: `ke.pesatrack.app`
-- Current version: `1.1` (`versionCode` 2), release-signed and not debuggable
+- Current version: `1.2` (`versionCode` 3), release-signed and not debuggable
 - Minimum Android version: 8.0 (API 26)
 - Target SDK: 35
 - Requested sensitive permissions: `READ_SMS`, `RECEIVE_SMS`; notifications on Android 13+

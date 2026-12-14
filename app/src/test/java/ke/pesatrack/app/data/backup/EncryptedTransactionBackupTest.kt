@@ -11,6 +11,12 @@ import ke.pesatrack.app.domain.TxSource
 import ke.pesatrack.app.domain.TxType
 import ke.pesatrack.app.data.db.BudgetEntity
 import ke.pesatrack.app.data.db.SavingsGoalEntity
+import ke.pesatrack.app.data.db.AlertStateEntity
+import ke.pesatrack.app.data.db.DebtEntity
+import ke.pesatrack.app.data.db.FreedomProfileEntity
+import ke.pesatrack.app.data.db.IncomeDocumentEntity
+import ke.pesatrack.app.data.db.IncomeEntryEntity
+import ke.pesatrack.app.domain.IncomeCategory
 
 class EncryptedTransactionBackupTest {
     @Test
@@ -67,6 +73,68 @@ class EncryptedTransactionBackupTest {
         val restored = EncryptedTransactionBackup.readSnapshot(
             ByteArrayInputStream(output.toByteArray()),
             "another strong password".toCharArray()
+        )
+
+        assertEquals(snapshot, restored)
+    }
+
+    @Test
+    fun roundTripsIncomeFreedomAndAlertData() {
+        val snapshot = BackupSnapshot(
+            transactions = listOf(transaction()),
+            incomeDocuments = listOf(
+                IncomeDocumentEntity(
+                    id = 7,
+                    type = "PAYSLIP",
+                    issuer = "Acme Kenya Ltd",
+                    periodStart = 1_700_000_000_000,
+                    periodEnd = 1_702_592_000_000,
+                    fileName = "payslip.txt",
+                    contentHash = "abc123",
+                    ocrConfidence = 0.98,
+                    status = "SAVED",
+                    source = "FILE",
+                    entryCount = 1,
+                    createdAt = 123
+                )
+            ),
+            incomeEntries = listOf(
+                IncomeEntryEntity(
+                    id = 9,
+                    category = IncomeCategory.SALARY,
+                    amountCents = 7_467_000,
+                    timestamp = 1_700_000_000_000,
+                    description = "May salary",
+                    recurring = true,
+                    includedInIncome = true,
+                    source = "PAYSLIP",
+                    documentId = 7,
+                    sourceText = "Net Pay: 74,670.00",
+                    confidence = 0.98,
+                    createdAt = 123
+                )
+            ),
+            freedomProfile = FreedomProfileEntity(
+                age = 34,
+                targetAge = 55,
+                savingsCents = 5_000_000,
+                investmentsCents = 15_000_000,
+                targetMonthlySpendCents = 8_000_000,
+                updatedAt = 456
+            ),
+            debts = listOf(
+                DebtEntity(id = 2, name = "Car loan", balanceCents = 20_000_000, annualRatePercent = 14.5, minimumPaymentCents = 1_200_000, createdAt = 123)
+            ),
+            alertStates = listOf(
+                AlertStateEntity(alertKey = "income:exceeded", level = "RED", snoozedUntil = 999, snoozeCount = 1, updatedAt = 888)
+            )
+        )
+        val output = ByteArrayOutputStream()
+
+        EncryptedTransactionBackup.write(snapshot, "offline income password".toCharArray(), output)
+        val restored = EncryptedTransactionBackup.readSnapshot(
+            ByteArrayInputStream(output.toByteArray()),
+            "offline income password".toCharArray()
         )
 
         assertEquals(snapshot, restored)

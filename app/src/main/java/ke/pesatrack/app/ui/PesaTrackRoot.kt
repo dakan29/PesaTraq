@@ -105,15 +105,24 @@ import ke.pesatrack.app.BuildConfig
 import ke.pesatrack.app.data.backup.EncryptedTransactionBackup
 import ke.pesatrack.app.data.backup.BackupSnapshot
 import ke.pesatrack.app.data.db.AppDatabase
+import ke.pesatrack.app.data.db.AlertStateEntity
 import ke.pesatrack.app.data.db.BudgetEntity
 import ke.pesatrack.app.data.db.CategoryEntity
 import ke.pesatrack.app.data.db.CategorySpend
+import ke.pesatrack.app.data.db.DebtEntity
+import ke.pesatrack.app.data.db.FreedomProfileEntity
+import ke.pesatrack.app.data.db.IncomeDocumentEntity
+import ke.pesatrack.app.data.db.IncomeEntryEntity
 import ke.pesatrack.app.data.db.MerchantRuleEntity
 import ke.pesatrack.app.data.db.PeriodSummary
 import ke.pesatrack.app.data.db.RecurringItemEntity
 import ke.pesatrack.app.data.db.SavingsGoalEntity
 import ke.pesatrack.app.data.db.GoalContributionEntity
 import ke.pesatrack.app.data.db.TransactionEntity
+import ke.pesatrack.app.data.planning.FinancePlanner
+import ke.pesatrack.app.data.planning.IncomeSource
+import ke.pesatrack.app.data.planning.PlannerSnapshot
+import ke.pesatrack.app.data.alerts.AlertNotifications
 import ke.pesatrack.app.domain.MatchType
 import ke.pesatrack.app.domain.RuleOrigin
 import ke.pesatrack.app.data.settings.ThemeState
@@ -144,7 +153,7 @@ private data class Tab(
     val navLabel: Int = label
 )
 
-private data class HomeData(
+internal data class HomeData(
     val recentTransactions: List<TransactionEntity> = emptyList(),
     val monthTransactions: List<TransactionEntity> = emptyList(),
     val categories: List<CategoryEntity> = emptyList(),
@@ -154,7 +163,10 @@ private data class HomeData(
     val goals: List<SavingsGoalEntity> = emptyList(),
     val recurring: List<RecurringItemEntity> = emptyList(),
     val recurringCurrencies: Map<String, String> = emptyMap(),
-    val wallet: WalletSnapshot = WalletSnapshot()
+    val wallet: WalletSnapshot = WalletSnapshot(),
+    val planner: PlannerSnapshot? = null,
+    val incomeEntries: List<IncomeEntryEntity> = emptyList(),
+    val incomeDocuments: List<IncomeDocumentEntity> = emptyList()
 ) {
     val expensesByCategory = categorySpending.associate { it.categoryId to it.totalCents }
 }
@@ -177,6 +189,7 @@ fun PesaTrackRoot(
     smsMessageStore: SmsMessageStore,
     senderAllowlist: SenderAllowlist,
     budgetNotifications: BudgetNotifications,
+    alertNotifications: AlertNotifications,
     importState: ImportState,
     themeState: ThemeState,
     darkTheme: Boolean
@@ -190,7 +203,6 @@ fun PesaTrackRoot(
         Tab("settings", R.string.tab_settings, R.drawable.ic_settings)
     )
     val backStack by navController.currentBackStackEntryAsState()
-    val homeDetailRoutes = setOf("income", "wallets")
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf(HomeData()) }
@@ -236,7 +248,10 @@ fun PesaTrackRoot(
                     recurring = database.recurringItemDao().active()
                         .filter { it.categoryId in recurringCategoryIds },
                     recurringCurrencies = candidates.associate { it.counterpartyKey to it.currency },
-                    wallet = WalletBalance.compute(database.transactionDao().walletBalanceRows())
+                    wallet = WalletBalance.compute(database.transactionDao().walletBalanceRows()),
+                    planner = FinancePlanner.load(database),
+                    incomeEntries = database.incomeDao().all(),
+                    incomeDocuments = database.incomeDao().documents()
                 )
             }
         } catch (error: Exception) {
@@ -267,6 +282,11 @@ fun PesaTrackRoot(
                     budgetNotifications.notifyExceededBudgetsThisMonth(database)
                 } catch (error: Exception) {
                     Log.e("PesaTrack", "Could not check budget notifications", error)
+                }
+                try {
+                    alertNotifications.notifyActive(database)
+                } catch (error: Exception) {
+                    Log.e("PesaTrack", "Could not check money alerts", error)
                 }
                 snackbar.showSnackbar(context.getString(R.string.import_complete, summary.processed, summary.total))
             } catch (error: SecurityException) {
@@ -321,9 +341,7 @@ fun PesaTrackRoot(
             NavigationBar {
                 tabs.forEach { tab ->
                     NavigationBarItem(
-                        selected = backStack?.destination.isOnRoute(tab.route) ||
-                            (tab.route == "home" &&
-                                backStack?.destination?.route in homeDetailRoutes),
+                        selected = backStack?.destination.isOnRoute(tab.route),
                         onClick = {
                             navController.navigate(tab.route) {
                                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -366,11 +384,89 @@ fun PesaTrackRoot(
                     onImport = ::requestSmsImport,
                     onIncome = { navController.navigate("income") },
                     onWallets = { navController.navigate("wallets") },
-                    onTransactions = { navController.navigate("transactions") }
+                    onTransactions = { navController.navigate("transactions") },
+                    onFreedom = { navController.navigate("freedom") },
+                    onAlerts = { navController.navigate("alerts") }
                 )
             }
             composable("income") {
-                IncomeScreen(data, loading) { navController.popBackStack() }
+                IncomeOverviewScreen(
+                    data = data,
+                    loading = loading,
+                    database = database,
+                    snackbar = snackbar,
+                    scope = scope,
+                    onBack = { navController.popBackStack() },
+                    onImport = { navController.navigate("income_import") },
+                    onFreedom = { navController.navigate("freedom") },
+                    onAlerts = { navController.navigate("alerts") },
+                    onDocuments = { navController.navigate("documents") },
+                    onRefresh = { refreshToken++ }
+                )
+            }
+            composable("income_import") {
+                IncomeImportScreen(
+                    database = database,
+                    snackbar = snackbar,
+                    scope = scope,
+                    onBack = { navController.popBackStack() },
+                    onSaved = {
+                        refreshToken++
+                        navController.popBackStack()
+                    }
+                )
+            }
+            composable("freedom") {
+                FreedomDashboardScreen(
+                    data = data,
+                    database = database,
+                    snackbar = snackbar,
+                    scope = scope,
+                    onBack = { navController.popBackStack() },
+                    onSetup = { navController.navigate("freedom_setup") },
+                    onWhatIf = { navController.navigate("freedom_whatif") },
+                    onAlerts = { navController.navigate("alerts") },
+                    onRefresh = { refreshToken++ }
+                )
+            }
+            composable("freedom_setup") {
+                FreedomSetupScreen(
+                    data = data,
+                    database = database,
+                    scope = scope,
+                    snackbar = snackbar,
+                    onBack = { navController.popBackStack() },
+                    onSaved = {
+                        refreshToken++
+                        navController.popBackStack()
+                    }
+                )
+            }
+            composable("freedom_whatif") {
+                FreedomWhatIfScreen(
+                    data = data,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable("alerts") {
+                AlertsScreen(
+                    data = data,
+                    database = database,
+                    snackbar = snackbar,
+                    scope = scope,
+                    onBack = { navController.popBackStack() },
+                    onRefresh = { refreshToken++ }
+                )
+            }
+            composable("documents") {
+                DocumentHistoryScreen(
+                    data = data,
+                    database = database,
+                    snackbar = snackbar,
+                    scope = scope,
+                    onBack = { navController.popBackStack() },
+                    onRefresh = { refreshToken++ }
+                )
             }
             composable("wallets") {
                 WalletsScreen(data, loading, database, refreshToken) { navController.popBackStack() }
@@ -414,7 +510,9 @@ private fun HomeScreen(
     onImport: () -> Unit,
     onIncome: () -> Unit,
     onWallets: () -> Unit,
-    onTransactions: () -> Unit
+    onTransactions: () -> Unit,
+    onFreedom: () -> Unit,
+    onAlerts: () -> Unit
 ) {
     ScreenColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -447,7 +545,13 @@ private fun HomeScreen(
                     Button(onClick = onImport, Modifier.padding(top = 16.dp)) {
                         Text(stringResource(R.string.import_sms))
                     }
+                    OutlinedButton(onClick = onIncome, Modifier.padding(top = 8.dp)) {
+                        Text(stringResource(R.string.income_add))
+                    }
                 }
+            }
+            data.planner?.let { planner ->
+                FreedomHomeCard(planner = planner, onClick = onFreedom, onAlerts = onAlerts)
             }
         } else {
             WalletCard(data.wallet)
@@ -469,6 +573,9 @@ private fun HomeScreen(
                 )
             }
             NetCard(data.summary)
+            data.planner?.let { planner ->
+                FreedomHomeCard(planner = planner, onClick = onFreedom, onAlerts = onAlerts)
+            }
             OutlinedButton(onClick = onWallets, modifier = Modifier.fillMaxWidth()) {
                 Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.wallet_breakdown), Modifier.padding(start = 8.dp))
@@ -503,85 +610,6 @@ private fun HomeScreen(
         ImportProgress(importing, importProcessed, importTotal)
     }
 }
-
-@Composable
-private fun IncomeScreen(
-    data: HomeData,
-    loading: Boolean,
-    onBack: () -> Unit
-) {
-    val incomeTransactions = remember(data.monthTransactions, data.categories) {
-        val incomeCategoryIds = data.categories
-            .filter { it.kind == CategoryKind.INCOME }
-            .mapTo(hashSetOf()) { it.id }
-        data.monthTransactions
-            .filter {
-                it.currency.equals("KES", ignoreCase = true) && it.categoryId in incomeCategoryIds
-            }
-            .sortedByDescending { it.timestamp }
-    }
-    val totalIncome = remember(incomeTransactions) { incomeTransactions.sumOf { it.amountCents } }
-    val grouped = remember(incomeTransactions, data.categories) {
-        incomeTransactions
-            .groupBy { it.categoryId }
-            .map { (categoryId, rows) ->
-                val category = data.categories.firstOrNull { it.id == categoryId }
-                IncomeGroup(category, rows, rows.sumOf { it.amountCents })
-            }
-            .sortedByDescending { it.totalCents }
-    }
-
-    ScreenColumn {
-        DetailHeader(stringResource(R.string.income), onBack)
-        Text(
-            stringResource(R.string.month_current),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        SummaryCard(stringResource(R.string.income), totalIncome)
-        when {
-            loading -> CenterProgress()
-            incomeTransactions.isEmpty() -> Card(Modifier.fillMaxWidth()) {
-                Text(
-                    stringResource(R.string.income_empty),
-                    Modifier.padding(MaterialTheme.spacing.medium)
-                )
-            }
-            else -> {
-                Text(stringResource(R.string.income_by_category), style = MaterialTheme.typography.titleLarge)
-                grouped.forEach { group ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            group.category?.let { if (isSwahili()) it.nameSw else it.name }
-                                ?: stringResource(R.string.uncategorized),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            formatMoney(group.totalCents),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    group.transactions.forEach { transaction ->
-                        TransactionRow(transaction, data.categories)
-                    }
-                }
-            }
-        }
-    }
-}
-
-private data class IncomeGroup(
-    val category: CategoryEntity?,
-    val transactions: List<TransactionEntity>,
-    val totalCents: Long
-)
 
 @Composable
 private fun WalletsScreen(
@@ -772,7 +800,7 @@ private fun WalletMoneyRow(label: String, cents: Long, color: Color) {
 }
 
 @Composable
-private fun DetailHeader(title: String, onBack: () -> Unit) {
+internal fun DetailHeader(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
             Icon(
@@ -1002,7 +1030,7 @@ private fun OnboardingScreen(onContinue: () -> Unit) {
 }
 
 @Composable
-private fun SummaryCard(title: String, cents: Long, modifier: Modifier = Modifier) {
+internal fun SummaryCard(title: String, cents: Long, modifier: Modifier = Modifier) {
     Card(modifier) {
         Column(Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge)
@@ -1431,7 +1459,7 @@ private fun TransactionRow(
 }
 
 @Composable
-private fun categoryColor(hex: String): Color =
+internal fun categoryColor(hex: String): Color =
     runCatching { Color(android.graphics.Color.parseColor(hex)) }
         .getOrDefault(MaterialTheme.colorScheme.primary)
 
@@ -2155,7 +2183,12 @@ private fun SettingsScreen(
                     goalContributions = goalContributions,
                     recurring = database.recurringItemDao().active(),
                     senderNames = senderAllowlist.senders().sorted(),
-                    budgetAlertsEnabled = budgetNotifications.isEnabled()
+                    budgetAlertsEnabled = budgetNotifications.isEnabled(),
+                    incomeEntries = database.incomeDao().all(),
+                    incomeDocuments = database.incomeDao().documents(),
+                    freedomProfile = database.freedomDao().profile(),
+                    debts = database.freedomDao().debts(),
+                    alertStates = database.alertStateDao().all()
                 )
                 context.contentResolver.openOutputStream(uri)?.use { output ->
                     EncryptedTransactionBackup.write(snapshot, passphrase, output)
@@ -2313,6 +2346,13 @@ private fun SettingsScreen(
                             snapshot.goals.forEach { database.savingsGoalDao().save(it) }
                             snapshot.goalContributions.forEach { database.goalContributionDao().insert(it) }
                             snapshot.recurring.forEach { database.recurringItemDao().save(it) }
+                            snapshot.incomeDocuments.forEach { database.incomeDao().restoreDocument(it) }
+                            snapshot.incomeEntries.chunked(500).forEach { batch ->
+                                database.incomeDao().restoreAll(batch)
+                            }
+                            snapshot.freedomProfile?.let { database.freedomDao().saveProfile(it) }
+                            snapshot.debts.forEach { database.freedomDao().saveDebt(it) }
+                            snapshot.alertStates.forEach { database.alertStateDao().save(it) }
                             transactionCount
                         }
                         if (snapshot.senderNames.isNotEmpty()) {
@@ -2574,7 +2614,7 @@ private fun PasswordDialog(
 }
 
 @Composable
-private fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
+internal fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MaterialTheme.spacing.large),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
@@ -2583,17 +2623,17 @@ private fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun CenterProgress() {
+internal fun CenterProgress() {
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         CircularProgressIndicator()
     }
 }
 
 @Composable
-private fun CategoryEntity.localizedName(): String =
+internal fun CategoryEntity.localizedName(): String =
     if (isSwahili()) nameSw else name
 
-private fun isSwahili(): Boolean = Locale.getDefault().language == "sw"
+internal fun isSwahili(): Boolean = Locale.getDefault().language == "sw"
 
 private fun NavDestination?.isOnRoute(route: String): Boolean =
     this?.hierarchy?.any { it.route == route } == true
@@ -2604,7 +2644,7 @@ private fun currentMonthRange(): Pair<Long, Long> {
     return range.startInclusiveMillis to range.endExclusiveMillis
 }
 
-private fun formatCalendarDate(date: LocalDate): String =
+internal fun formatCalendarDate(date: LocalDate): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()))
 
 private val keCurrencyFormat = object : ThreadLocal<NumberFormat>() {
@@ -2614,7 +2654,7 @@ private val keCurrencyFormat = object : ThreadLocal<NumberFormat>() {
 
 private val manualCurrencyOptions = listOf("KES", "USD", "ZAR", "EUR", "GBP")
 
-private fun formatMoney(cents: Long, currency: String = "KES"): String {
+internal fun formatMoney(cents: Long, currency: String = "KES"): String {
     val amount = BigDecimal.valueOf(cents, 2)
     if (currency.isBlank() || currency.equals("KES", ignoreCase = true)) {
         return keCurrencyFormat.get()!!.format(amount)
@@ -2627,10 +2667,10 @@ private fun foreignCurrencyFormat(currency: String): NumberFormat =
         runCatching { this.currency = java.util.Currency.getInstance(currency.uppercase()) }
     }
 
-private fun formatDate(timestamp: Long): String =
+internal fun formatDate(timestamp: Long): String =
     SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(timestamp))
 
-private fun String.toCentsOrNull(): Long? =
+internal fun String.toCentsOrNull(): Long? =
     runCatching { BigDecimal(trim()).movePointRight(2).longValueExact() }.getOrNull()
 
 private fun Long.toKesString(): String = BigDecimal.valueOf(this, 2).toPlainString()

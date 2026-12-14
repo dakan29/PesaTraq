@@ -17,9 +17,14 @@ import androidx.room.TypeConverters
         GoalContributionEntity::class,
         RecurringItemEntity::class,
         ParserTemplateEntity::class,
-        UnparsedMessageEntity::class
+        UnparsedMessageEntity::class,
+        IncomeEntryEntity::class,
+        IncomeDocumentEntity::class,
+        FreedomProfileEntity::class,
+        DebtEntity::class,
+        AlertStateEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -35,4 +40,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun goalContributionDao(): GoalContributionDao
     abstract fun recurringItemDao(): RecurringItemDao
     abstract fun parserTemplateDao(): ParserTemplateDao
+    abstract fun incomeDao(): IncomeDao
+    abstract fun freedomDao(): FreedomDao
+    abstract fun alertStateDao(): AlertStateDao
 }

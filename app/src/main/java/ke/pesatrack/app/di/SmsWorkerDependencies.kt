@@ -3,6 +3,7 @@ package ke.pesatrack.app.di
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import ke.pesatrack.app.data.alerts.AlertNotifications
 import ke.pesatrack.app.data.db.AppDatabase
 import ke.pesatrack.app.data.parser.ParserPipeline
 import ke.pesatrack.app.data.sms.ImportState
@@ -21,4 +22,5 @@ interface SmsWorkerDependencies {
     fun smsMessageStore(): SmsMessageStore
     fun importState(): ImportState
     fun budgetNotifications(): BudgetNotifications
+    fun alertNotifications(): AlertNotifications
 }

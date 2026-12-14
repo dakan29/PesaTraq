@@ -18,6 +18,12 @@ import ke.pesatrack.app.data.db.BudgetEntity
 import ke.pesatrack.app.data.db.SavingsGoalEntity
 import ke.pesatrack.app.data.db.GoalContributionEntity
 import ke.pesatrack.app.data.db.RecurringItemEntity
+import ke.pesatrack.app.data.db.AlertStateEntity
+import ke.pesatrack.app.data.db.DebtEntity
+import ke.pesatrack.app.data.db.FreedomProfileEntity
+import ke.pesatrack.app.data.db.IncomeDocumentEntity
+import ke.pesatrack.app.data.db.IncomeEntryEntity
+import ke.pesatrack.app.domain.IncomeCategory
 import ke.pesatrack.app.domain.TxSource
 import ke.pesatrack.app.domain.TxType
 
@@ -28,11 +34,16 @@ data class BackupSnapshot(
     val goalContributions: List<GoalContributionEntity> = emptyList(),
     val recurring: List<RecurringItemEntity> = emptyList(),
     val senderNames: List<String> = emptyList(),
-    val budgetAlertsEnabled: Boolean = false
+    val budgetAlertsEnabled: Boolean = false,
+    val incomeEntries: List<IncomeEntryEntity> = emptyList(),
+    val incomeDocuments: List<IncomeDocumentEntity> = emptyList(),
+    val freedomProfile: FreedomProfileEntity? = null,
+    val debts: List<DebtEntity> = emptyList(),
+    val alertStates: List<AlertStateEntity> = emptyList()
 )
 
 object EncryptedTransactionBackup {
-    private const val VERSION = 3
+    private const val VERSION = 4
     private const val SALT_SIZE = 16
     private const val IV_SIZE = 12
     private const val TAG_BITS = 128
@@ -75,6 +86,17 @@ object EncryptedTransactionBackup {
                 data.writeInt(snapshot.senderNames.size)
                 snapshot.senderNames.forEach { data.writeString(it) }
                 data.writeBoolean(snapshot.budgetAlertsEnabled)
+                // Version 4: income ledger, documents, freedom plan and alert state.
+                data.writeInt(snapshot.incomeDocuments.size)
+                snapshot.incomeDocuments.forEach { data.writeIncomeDocument(it) }
+                data.writeInt(snapshot.incomeEntries.size)
+                snapshot.incomeEntries.forEach { data.writeIncomeEntry(it) }
+                data.writeBoolean(snapshot.freedomProfile != null)
+                snapshot.freedomProfile?.let { data.writeFreedomProfile(it) }
+                data.writeInt(snapshot.debts.size)
+                snapshot.debts.forEach { data.writeDebt(it) }
+                data.writeInt(snapshot.alertStates.size)
+                snapshot.alertStates.forEach { data.writeAlertState(it) }
             }
             require(payload.size() + SALT_SIZE + IV_SIZE + MAGIC.size + 4 + TAG_BITS / 8 <= MAX_BACKUP_SIZE) {
                 "Backup file is too large"
@@ -148,6 +170,32 @@ object EncryptedTransactionBackup {
                     require(senderCount in 0..1_000) { "Backup sender count is invalid" }
                     val senderNames = List(senderCount) { payload.readString() }
                     val budgetAlertsEnabled = payload.readBoolean()
+                    if (version < 4) {
+                        require(payload.available() == 0) { "Backup contains invalid trailing data" }
+                        return BackupSnapshot(
+                            transactions = transactions,
+                            budgets = budgets,
+                            goals = goals,
+                            goalContributions = goalContributions,
+                            recurring = recurring,
+                            senderNames = senderNames,
+                            budgetAlertsEnabled = budgetAlertsEnabled
+                        )
+                    }
+                    val documentCount = payload.readInt()
+                    require(documentCount in 0..MAX_TRANSACTIONS) { "Backup document count is invalid" }
+                    val incomeDocuments = List(documentCount) { payload.readIncomeDocument() }
+                    val incomeEntryCount = payload.readInt()
+                    require(incomeEntryCount in 0..MAX_TRANSACTIONS) { "Backup income count is invalid" }
+                    val incomeEntries = List(incomeEntryCount) { payload.readIncomeEntry() }
+                    val hasProfile = payload.readBoolean()
+                    val freedomProfile = if (hasProfile) payload.readFreedomProfile() else null
+                    val debtCount = payload.readInt()
+                    require(debtCount in 0..MAX_TRANSACTIONS) { "Backup debt count is invalid" }
+                    val debts = List(debtCount) { payload.readDebt() }
+                    val alertCount = payload.readInt()
+                    require(alertCount in 0..MAX_TRANSACTIONS) { "Backup alert count is invalid" }
+                    val alertStates = List(alertCount) { payload.readAlertState() }
                     require(payload.available() == 0) { "Backup contains invalid trailing data" }
                     return BackupSnapshot(
                         transactions = transactions,
@@ -156,7 +204,12 @@ object EncryptedTransactionBackup {
                         goalContributions = goalContributions,
                         recurring = recurring,
                         senderNames = senderNames,
-                        budgetAlertsEnabled = budgetAlertsEnabled
+                        budgetAlertsEnabled = budgetAlertsEnabled,
+                        incomeEntries = incomeEntries,
+                        incomeDocuments = incomeDocuments,
+                        freedomProfile = freedomProfile,
+                        debts = debts,
+                        alertStates = alertStates
                     )
                 }
             } finally {
@@ -324,6 +377,149 @@ object EncryptedTransactionBackup {
         lastSeen = readLong(),
         nextExpected = readLong(),
         active = readBoolean()
+    )
+
+    private fun DataOutputStream.writeIncomeDocument(value: IncomeDocumentEntity) {
+        writeLong(value.id)
+        writeString(value.type)
+        writeString(value.issuer)
+        writeNullableLong(value.periodStart)
+        writeNullableLong(value.periodEnd)
+        writeString(value.fileName)
+        writeString(value.contentHash)
+        writeDouble(value.ocrConfidence)
+        writeString(value.status)
+        writeString(value.source)
+        writeInt(value.entryCount)
+        writeLong(value.createdAt)
+    }
+
+    private fun DataInputStream.readIncomeDocument() = IncomeDocumentEntity(
+        id = readLong(),
+        type = readString(),
+        issuer = readString(),
+        periodStart = readNullableLong(),
+        periodEnd = readNullableLong(),
+        fileName = readString(),
+        contentHash = readString(),
+        ocrConfidence = readDouble(),
+        status = readString(),
+        source = readString(),
+        entryCount = readInt(),
+        createdAt = readLong()
+    )
+
+    private fun DataOutputStream.writeIncomeEntry(value: IncomeEntryEntity) {
+        writeLong(value.id)
+        writeString(value.category.name)
+        writeLong(value.amountCents)
+        writeString(value.currency)
+        writeLong(value.timestamp)
+        writeString(value.description)
+        writeBoolean(value.recurring)
+        writeBoolean(value.includedInIncome)
+        writeString(value.source)
+        writeNullableLong(value.documentId)
+        writeString(value.sourceText)
+        writeDouble(value.confidence)
+        writeLong(value.createdAt)
+    }
+
+    private fun DataInputStream.readIncomeEntry(): IncomeEntryEntity {
+        val id = readLong()
+        val category = runCatching { IncomeCategory.valueOf(readString()) }
+            .getOrDefault(IncomeCategory.OTHER)
+        return IncomeEntryEntity(
+            id = id,
+            category = category,
+            amountCents = readLong(),
+            currency = readString(),
+            timestamp = readLong(),
+            description = readString(),
+            recurring = readBoolean(),
+            includedInIncome = readBoolean(),
+            source = readString(),
+            documentId = readNullableLong(),
+            sourceText = readString(),
+            confidence = readDouble(),
+            createdAt = readLong()
+        )
+    }
+
+    private fun DataOutputStream.writeFreedomProfile(value: FreedomProfileEntity) {
+        writeLong(value.id)
+        writeInt(value.age)
+        writeInt(value.targetAge)
+        writeLong(value.savingsCents)
+        writeLong(value.investmentsCents)
+        writeLong(value.targetMonthlySpendCents)
+        writeDouble(value.returnRatePercent)
+        writeDouble(value.inflationRatePercent)
+        writeDouble(value.withdrawalRatePercent)
+        writeInt(value.needsPercent)
+        writeInt(value.wantsPercent)
+        writeInt(value.savingsPercent)
+        writeInt(value.emergencyMonths)
+        writeString(value.payoffStrategy)
+        writeBoolean(value.alertsEnabled)
+        writeInt(value.quietStartHour)
+        writeInt(value.quietEndHour)
+        writeLong(value.updatedAt)
+    }
+
+    private fun DataInputStream.readFreedomProfile() = FreedomProfileEntity(
+        id = readLong(),
+        age = readInt(),
+        targetAge = readInt(),
+        savingsCents = readLong(),
+        investmentsCents = readLong(),
+        targetMonthlySpendCents = readLong(),
+        returnRatePercent = readDouble(),
+        inflationRatePercent = readDouble(),
+        withdrawalRatePercent = readDouble(),
+        needsPercent = readInt(),
+        wantsPercent = readInt(),
+        savingsPercent = readInt(),
+        emergencyMonths = readInt(),
+        payoffStrategy = readString(),
+        alertsEnabled = readBoolean(),
+        quietStartHour = readInt(),
+        quietEndHour = readInt(),
+        updatedAt = readLong()
+    )
+
+    private fun DataOutputStream.writeDebt(value: DebtEntity) {
+        writeLong(value.id)
+        writeString(value.name)
+        writeLong(value.balanceCents)
+        writeDouble(value.annualRatePercent)
+        writeLong(value.minimumPaymentCents)
+        writeLong(value.createdAt)
+    }
+
+    private fun DataInputStream.readDebt() = DebtEntity(
+        id = readLong(),
+        name = readString(),
+        balanceCents = readLong(),
+        annualRatePercent = readDouble(),
+        minimumPaymentCents = readLong(),
+        createdAt = readLong()
+    )
+
+    private fun DataOutputStream.writeAlertState(value: AlertStateEntity) {
+        writeString(value.alertKey)
+        writeString(value.level)
+        writeLong(value.snoozedUntil)
+        writeInt(value.snoozeCount)
+        writeLong(value.updatedAt)
+    }
+
+    private fun DataInputStream.readAlertState() = AlertStateEntity(
+        alertKey = readString(),
+        level = readString(),
+        snoozedUntil = readLong(),
+        snoozeCount = readInt(),
+        updatedAt = readLong()
     )
 
     private fun InputStream.readBounded(): ByteArray {
