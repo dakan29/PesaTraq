@@ -1,10 +1,10 @@
 # PesaTraQ privacy policy draft
 
-**Last updated:** 22 November 2026  
+**Last updated:** 16 December 2026  
 **Publisher:** Add the publisher's legal name and contact details before publishing.  
 **Public policy URL:** Publish this policy at a stable HTTPS URL and enter that URL in Play Console.
 
-PesaTraQ helps you organize financial transaction alerts on your Android device. The app is designed to work offline and does not declare Internet access.
+PesaTraQ helps you organize financial transaction alerts on your Android device. The app is offline-first; it uses the Internet only to check the official PesaTraQ GitHub repository for app updates and to download a release APK the user approves.
 
 ## SMS and financial information
 
@@ -16,9 +16,13 @@ The app extracts transaction details and stores transaction records and original
 
 PesaTraQ does not upload SMS or transaction information. If you choose to create a backup, the app encrypts the backup with a password you provide and saves it to a destination you select. If you export CSV, the file is written to a destination you select and is not encrypted by the app. Protect exported files and backup passwords yourself.
 
+## App updates
+
+PesaTraQ checks for app updates automatically at startup and from Settings. It requests a small release manifest from the official PesaTraQ GitHub repository and the PesaTraQ website mirrors and, only after the user approves an update, downloads the APK. Like any Internet request, the hosting providers can see the IP address, request time and PesaTraQ version user-agent string. No SMS, transaction, income or freedom-plan data is included. Downloaded APKs are verified against a published SHA-256 digest and the PesaTraQ signing key before Android's installer opens.
+
 ## Permissions and choices
 
-SMS permissions are used for financial-message import and incoming financial alerts. Notification permission is used for budget notifications. You can deny or revoke permissions in Android settings; SMS import and live SMS processing will not work without the relevant permission. Other app features may continue to work with locally entered planning data.
+SMS permissions are used for financial-message import and incoming financial alerts. Notification permission is used for budget and money alerts. Internet permission, together with network-state access supplied by the background-work library, is used only for update checks and approved update downloads. The install-unknown-apps permission lets Android open its installer for an update the user approves after granting the install-unknown-apps setting; PesaTraQ does not install apps silently. You can deny or revoke permissions in Android settings; SMS import and live SMS processing will not work without the relevant permission, and update checks will fail without Internet access. Other app features may continue to work with locally entered planning data.
 
 ## Retention and deletion
 

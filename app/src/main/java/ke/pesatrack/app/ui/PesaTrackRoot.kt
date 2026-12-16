@@ -133,6 +133,9 @@ import ke.pesatrack.app.data.sms.SmsImportCoordinator
 import ke.pesatrack.app.data.sms.SmsMessageStore
 import ke.pesatrack.app.data.sms.SmsReader
 import ke.pesatrack.app.data.sms.ImportState
+import ke.pesatrack.app.data.update.UpdateChecker
+import ke.pesatrack.app.data.update.UpdateCheckResult
+import ke.pesatrack.app.data.update.UpdateInfo
 import ke.pesatrack.app.domain.CategoryKind
 import ke.pesatrack.app.domain.CalendarDateRange
 import ke.pesatrack.app.domain.CalendarDateRanges
@@ -197,6 +200,7 @@ fun PesaTrackRoot(
     val navController = rememberNavController()
     val tabs = listOf(
         Tab("home", R.string.tab_home, R.drawable.ic_home),
+        Tab("freedom", R.string.freedom_title, R.drawable.ic_freedom, R.string.tab_freedom),
         Tab("transactions", R.string.tab_transactions, R.drawable.ic_swap_horiz, R.string.tab_activity),
         Tab("budgets", R.string.tab_budgets, R.drawable.ic_wallet),
         Tab("insights", R.string.tab_insights, R.drawable.ic_analytics),
@@ -217,6 +221,17 @@ fun PesaTrackRoot(
 
     LaunchedEffect(onboardingState) {
         onboardingComplete = onboardingState.isComplete()
+    }
+
+    val updateChecker = remember(context) { UpdateChecker(context) }
+    var startupUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+
+    // Check once per launch. Failures stay silent so the app remains usable offline.
+    LaunchedEffect(updateChecker) {
+        val result = updateChecker.check()
+        if (result is UpdateCheckResult.Available && !updateChecker.isDeclined(result.info.versionCode)) {
+            startupUpdate = result.info
+        }
     }
 
     LaunchedEffect(refreshToken) {
@@ -384,9 +399,7 @@ fun PesaTrackRoot(
                     onImport = ::requestSmsImport,
                     onIncome = { navController.navigate("income") },
                     onWallets = { navController.navigate("wallets") },
-                    onTransactions = { navController.navigate("transactions") },
-                    onFreedom = { navController.navigate("freedom") },
-                    onAlerts = { navController.navigate("alerts") }
+                    onTransactions = { navController.navigate("transactions") }
                 )
             }
             composable("income") {
@@ -422,6 +435,7 @@ fun PesaTrackRoot(
                     database = database,
                     snackbar = snackbar,
                     scope = scope,
+                    asTab = true,
                     onBack = { navController.popBackStack() },
                     onSetup = { navController.navigate("freedom_setup") },
                     onWhatIf = { navController.navigate("freedom_whatif") },
@@ -493,10 +507,43 @@ fun PesaTrackRoot(
                     budgetNotifications = budgetNotifications,
                     database = database,
                     onImport = ::requestSmsImport,
-                    onRefresh = { refreshToken++ }
+                    onRefresh = { refreshToken++ },
+                    onCheckUpdates = { navController.navigate("update") }
+                )
+            }
+            composable("update") {
+                UpdateScreen(
+                    checker = updateChecker,
+                    onBack = { navController.popBackStack() }
                 )
             }
         }
+    }
+
+    startupUpdate?.let { info ->
+        AlertDialog(
+            onDismissRequest = { startupUpdate = null },
+            title = {
+                Text(stringResource(R.string.update_available_title, info.versionName))
+            },
+            text = { Text(stringResource(R.string.update_available_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        startupUpdate = null
+                        navController.navigate("update")
+                    }
+                ) { Text(stringResource(R.string.update_view)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        updateChecker.decline(info.versionCode)
+                        startupUpdate = null
+                    }
+                ) { Text(stringResource(R.string.update_later)) }
+            }
+        )
     }
 }
 
@@ -510,9 +557,7 @@ private fun HomeScreen(
     onImport: () -> Unit,
     onIncome: () -> Unit,
     onWallets: () -> Unit,
-    onTransactions: () -> Unit,
-    onFreedom: () -> Unit,
-    onAlerts: () -> Unit
+    onTransactions: () -> Unit
 ) {
     ScreenColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -550,9 +595,6 @@ private fun HomeScreen(
                     }
                 }
             }
-            data.planner?.let { planner ->
-                FreedomHomeCard(planner = planner, onClick = onFreedom, onAlerts = onAlerts)
-            }
         } else {
             WalletCard(data.wallet)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -573,9 +615,6 @@ private fun HomeScreen(
                 )
             }
             NetCard(data.summary)
-            data.planner?.let { planner ->
-                FreedomHomeCard(planner = planner, onClick = onFreedom, onAlerts = onAlerts)
-            }
             OutlinedButton(onClick = onWallets, modifier = Modifier.fillMaxWidth()) {
                 Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.wallet_breakdown), Modifier.padding(start = 8.dp))
@@ -2078,7 +2117,8 @@ private fun SettingsScreen(
     budgetNotifications: BudgetNotifications,
     database: AppDatabase,
     onImport: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onCheckUpdates: () -> Unit
 ) {
     var showBackupDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
@@ -2293,6 +2333,13 @@ private fun SettingsScreen(
             onClick = { showFeedbackDialog = true },
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.feedback_open)) }
+        HorizontalDivider()
+        Text(stringResource(R.string.update_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.update_check_description))
+        OutlinedButton(
+            onClick = onCheckUpdates,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.update_check)) }
     }
     if (showBackupDialog) {
         PasswordDialog(

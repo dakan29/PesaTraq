@@ -12,7 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,72 +113,6 @@ import ke.pesatrack.app.domain.freedom.ScenarioProjection
 
 private const val MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
 private const val WEEK_MILLIS = 7L * 24 * 60 * 60 * 1000
-
-@Composable
-internal fun FreedomHomeCard(
-    planner: PlannerSnapshot,
-    onClick: () -> Unit,
-    onAlerts: () -> Unit
-) {
-    val current = planner.projection.scenarios.firstOrNull()
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(
-            Modifier.padding(MaterialTheme.spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.freedom_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    "${(planner.projection.progressFraction * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            LinearProgressIndicator(
-                progress = { planner.projection.progressFraction.toFloat() },
-                modifier = Modifier.fillMaxWidth().height(8.dp)
-            )
-            if (!planner.hasPlan) {
-                Text(
-                    stringResource(R.string.freedom_not_set_up),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Text(
-                    stringResource(R.string.freedom_number),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    formatMoney(planner.projection.freedomNumberCents),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    current?.freedomDateEpochDay?.let {
-                        stringResource(R.string.freedom_projected_date, formatFreedomDate(it))
-                    } ?: stringResource(R.string.freedom_never),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            if (planner.alerts.isNotEmpty()) {
-                OutlinedButton(onClick = onAlerts, modifier = Modifier.fillMaxWidth()) {
-                    val red = planner.alerts.count { it.level == AlertLevel.RED }
-                    Text(
-                        if (red > 0) stringResource(R.string.alerts_open_red, planner.alerts.size, red)
-                        else stringResource(R.string.alerts_open, planner.alerts.size)
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun IncomeOverviewScreenInternal(
@@ -653,6 +586,7 @@ internal fun FreedomDashboardScreen(
     database: AppDatabase,
     snackbar: SnackbarHostState,
     scope: CoroutineScope,
+    asTab: Boolean = false,
     onBack: () -> Unit,
     onSetup: () -> Unit,
     onWhatIf: () -> Unit,
@@ -663,7 +597,14 @@ internal fun FreedomDashboardScreen(
     val planner = data.planner
     var showDebtDialog by remember { mutableStateOf(false) }
     ScreenColumn {
-        DetailHeader(stringResource(R.string.freedom_title), onBack)
+        if (asTab) {
+            Text(
+                stringResource(R.string.freedom_title),
+                style = MaterialTheme.typography.headlineMedium
+            )
+        } else {
+            DetailHeader(stringResource(R.string.freedom_title), onBack)
+        }
         if (planner == null) {
             CenterProgress()
         } else {

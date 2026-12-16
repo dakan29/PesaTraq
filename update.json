@@ -1,0 +1,19 @@
+{
+  "versionCode": 4,
+  "versionName": "1.3",
+  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.3-universal.apk",
+  "sha256": "5e5ffe44b2cc80b414029ca934c0e50de720ebdcf89fee2feb692ec04ca8af57",
+  "publishedAt": "2026-12-16",
+  "notes": [
+    "Freedom plan now has its own bottom navigation tab.",
+    "Check for updates in Settings; a new release opens in a details screen with install or decline choices.",
+    "PesaTraQ checks the official GitHub repository for updates at startup.",
+    "Update checks only fetch the release manifest and the APK you approve; no financial data is sent."
+  ],
+  "notesSw": [
+    "Mpango wa uhuru sasa una kichupo chake cha chini cha urambazaji.",
+    "Angalia masasisho kwenye Mipangilio; toleo jipya hufunguka kwenye skrini ya maelezo na chaguo la kusakinisha au kukataa.",
+    "PesaTraQ huangalia masasisho kwenye hazina rasmi ya GitHub wakati wa kuanza.",
+    "Ukaguzi wa masasisho hupakua tu faili ya sasisho na APK unayoidhinisha; hakuna data ya kifedha inayotumwa."
+  ]
+}

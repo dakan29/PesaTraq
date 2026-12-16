@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">PesaTraQ</string>
     <string name="tab_home">Mwanzo</string>
+    <string name="tab_freedom">Uhuru</string>
     <string name="tab_transactions">Miamala</string>
     <string name="tab_activity">Miamala</string>
     <string name="tab_budgets">Bajeti</string>
@@ -371,4 +372,29 @@
     <string name="issue_no_income_lines">Hakuna mistari ya mapato iliyopatikana kwenye nyaraka hii.</string>
     <string name="issue_unknown_layout">Mpangilio huu haukutambuliwa. Jaribu taarifa ya benki ya CSV au ingiza mapato kwa mkono.</string>
     <string name="issue_unsupported_format">PDF na picha haziwezi kusomwa nje ya mtandao bado. Ingiza maadili kwa mkono.</string>
+    <string name="update_title">Sasisho la programu</string>
+    <string name="update_check">Angalia masasisho</string>
+    <string name="update_check_description">Pakua toleo jipya kutoka hazina rasmi ya PesaTraQ kwenye GitHub.</string>
+    <string name="update_checking">Inaangalia masasisho…</string>
+    <string name="update_current_version">Toleo lililosakinishwa: %1$s</string>
+    <string name="update_up_to_date">PesaTraQ %1$s ni ya kisasa.</string>
+    <string name="update_available_title">PesaTraQ %1$s inapatikana</string>
+    <string name="update_available_message">Toleo jipya liko tayari. Pitia mabadiliko kabla ya kusakinisha.</string>
+    <string name="update_view">Ona sasisho</string>
+    <string name="update_later">Baadaye</string>
+    <string name="update_release_notes">Mabadiliko mapya</string>
+    <string name="update_notes_empty">Toleo hili halina maelezo.</string>
+    <string name="update_download">Pakua sasisho</string>
+    <string name="update_downloading">Inapakua… %1$d%%</string>
+    <string name="update_downloaded">Sasisho limepakuliwa na kuthibitishwa.</string>
+    <string name="update_install">Sakinisha sasisho</string>
+    <string name="update_install_hint">Android inahitaji ruhusa yako ili kusakinisha programu kutoka PesaTraQ. Iruhusu, kisha rudi na ugonge Sakinisha sasisho.</string>
+    <string name="update_allow_installs">Ruhusu usakinishaji</string>
+    <string name="update_failed">Ukaguzi wa sasisho umeshindwa: %1$s</string>
+    <string name="update_download_failed">Upakuaji umeshindwa: %1$s</string>
+    <string name="update_retry">Jaribu tena</string>
+    <string name="update_decline">Kataa sasisho</string>
+    <string name="update_verified">Limepakuliwa kutoka GitHub na kuthibitishwa kwa SHA-256 iliyochapishwa na ufunguo wa kusaini wa PesaTraQ.</string>
+    <string name="update_privacy_note">Ni faili ya sasisho na APK unayoidhinisha tu ndivyo hupakuliwa. Data yako ya kifedha haitumwa kamwe.</string>
+    <string name="update_open_failed">Imeshindikana kufungua kisakinishi.</string>
 </resources>

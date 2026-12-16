@@ -1,6 +1,6 @@
 # PesaTraQ
 
-PesaTraQ is an offline-first Android personal-finance app for organizing financial SMS messages into a transaction ledger, monthly dashboard, configurable-period insights, budgets, and savings goals. Version 1.2 adds an offline income ledger, on-device CSV/TXT statement, payslip and profit-and-loss import, a financial-freedom projection with what-if sliders and debt payoff plans, and money alerts. Transaction and income data stay on the device.
+PesaTraQ is an offline-first Android personal-finance app for organizing financial SMS messages into a transaction ledger, monthly dashboard, configurable-period insights, budgets, and savings goals. Version 1.3 gives the financial-freedom plan its own bottom navigation tab and adds an in-app update check against the official GitHub repository, with a release-notes screen, startup check, and install or decline actions. Transaction and income data stay on the device; Internet access is used only for update checks and approved APK downloads.
 
 ## Download and install
 
@@ -8,17 +8,18 @@ The current Android build is available without an account or the Play Store:
 
 - **Download page and install guide:** <https://pesatraq.vercel.app>
 - **GitHub Pages mirror:** <https://dakan29.github.io/PesaTraq/>
-- **Universal APK (all ABIs):** <https://pesatraq.vercel.app/builds/PesaTraq-1.2-universal.apk>
-- **arm64-only APK (smaller):** <https://pesatraq.vercel.app/builds/PesaTraq-1.2-arm64.apk>
+- **Universal APK (all ABIs):** <https://pesatraq.vercel.app/builds/PesaTraq-1.3-universal.apk>
+- **arm64-only APK (smaller):** <https://pesatraq.vercel.app/builds/PesaTraq-1.3-arm64.apk>
+- **Update manifest:** <https://pesatraq.vercel.app/update.json>
 - **Privacy policy (public):** <https://pesatraq.vercel.app/privacy.html>
 
 | | |
 |---|---|
-| Version | 1.2 (versionCode 3), release-signed, not debuggable |
-| Size | Universal about 21.5 MB; arm64 about 7.2 MB |
+| Version | 1.3 (versionCode 4), release-signed, not debuggable |
+| Size | Universal about 21.6 MB; arm64 about 7.2 MB |
 | Requirements | Android 8.0 (API 26) or newer; SMS access is optional |
 | Package | `ke.pesatrack.app` |
-| Permissions | `READ_SMS`, `RECEIVE_SMS`, notifications (Android 13+). No `INTERNET` permission or storage/camera permission. |
+| Permissions | `READ_SMS`, `RECEIVE_SMS`, notifications (Android 13+), `INTERNET` and install-unknown-apps (`REQUEST_INSTALL_PACKAGES`) for in-app updates, plus WorkManager-injected network-state/boot/wake-lock permissions. No storage or camera permission. |
 
 To install on a phone:
 
@@ -28,14 +29,16 @@ To install on a phone:
 4. If Play Protect shows “Unsafe app blocked”, tap **More details → Install anyway**. This build is not distributed through Google Play.
 5. Open PesaTraQ. SMS access is optional: grant it and use **Settings → Read all available financial SMS** for message import, or skip it and add income manually from the home screen.
 
-**Upgrading from version 1.0:** 1.0 was debug-signed, so Android will not install release-signed builds over it. In 1.0, create a backup in **Settings → Create encrypted backup** and note the password. Then uninstall PesaTraQ, install 1.2, and restore the backup from **Settings**. From 1.1 onward, install newer APKs straight over the old version; do not uninstall first. Encrypted backups from 1.1 restore into 1.2, including budgets, goals and recurring items, and 1.2 backups also include income entries, documents metadata, the freedom plan and debts.
+**Upgrading from version 1.0:** 1.0 was debug-signed, so Android will not install release-signed builds over it. In 1.0, create a backup in **Settings → Create encrypted backup** and note the password. Then uninstall PesaTraQ, install 1.3, and restore the backup from **Settings**. From 1.1 onward, install newer APKs straight over the old version; do not uninstall first. Encrypted backups from 1.1 onward restore into 1.3, including budgets, goals, recurring items, income entries, documents metadata, the freedom plan and debts.
 
-The checked-in APKs are [`builds/PesaTraq-1.2-universal.apk`](./builds/PesaTraq-1.2-universal.apk) and [`builds/PesaTraq-1.2-arm64.apk`](./builds/PesaTraq-1.2-arm64.apk).
+**In-app updates:** PesaTraQ checks the update manifest at startup and from **Settings → Check for updates**. A newer release opens on a details screen with its changes and install/decline actions. The downloaded APK must match the manifest's SHA-256 digest and be signed with the PesaTraQ release key before Android's installer opens. Declining a release hides that startup prompt until a newer version appears.
+
+The checked-in APKs are [`builds/PesaTraq-1.3-universal.apk`](./builds/PesaTraq-1.3-universal.apk) and [`builds/PesaTraq-1.3-arm64.apk`](./builds/PesaTraq-1.3-arm64.apk).
 
 | APK | SHA-256 |
 |---|---|
-| Universal | `6a910aaed3dc54d1e287c14fb20a7bdaa58e15637d16ebcf1320dc168f746c52` |
-| arm64 | `26a8e435e4e1caedbf9dfe3401d4ac1f9c84a937e0b25c7a9d235e0657964c73` |
+| Universal | `5e5ffe44b2cc80b414029ca934c0e50de720ebdcf89fee2feb692ec04ca8af57` |
+| arm64 | `b932db23025908ce33ddf9ae3fbfddd01fa436bd457d8a77eefb80c0029edf34` |
 
 ## Requirements
 
@@ -89,15 +92,15 @@ The Android App Bundle is written to `app/build/outputs/bundle/release/`. Verify
 ## Store readiness
 
 - Package: `ke.pesatrack.app`
-- Current version: `1.2` (`versionCode` 3), release-signed and not debuggable
+- Current version: `1.3` (`versionCode` 4), release-signed and not debuggable
 - Minimum Android version: 8.0 (API 26)
 - Target SDK: 35
 - Requested sensitive permissions: `READ_SMS`, `RECEIVE_SMS`; notifications on Android 13+
-- No Internet permission is declared. Confirm this on the merged release manifest before each submission.
+- `INTERNET` is declared only for update checks against the official GitHub repository and approved APK downloads; `REQUEST_INSTALL_PACKAGES` lets Android show its installer for an update you approve, after you grant the install-unknown-apps setting. Confirm the final merged permission list on the release manifest before each submission.
 - The SMS access is used to import financial alerts from allowlisted sender addresses and process incoming financial SMS. Google Play approval for restricted SMS permissions is separate from build success; complete and submit the permissions declaration and provide a review/demo path in Play Console.
 
 Before publishing, provide the publisher's legal/contact details and public privacy-policy URL, complete the Play Data safety form based on the final release, create store screenshots and graphics with sanitized sample data, set content rating and audience, and verify SMS permission eligibility. See [PLAY_DECLARATION.md](./PLAY_DECLARATION.md) and [PRIVACY_POLICY.md](./PRIVACY_POLICY.md).
 
 ## Release checks
 
-Run the release validation listed above, then inspect the signed bundle, merged manifest, supported ABIs, and installed release on test devices. Test SMS permission grant/denial, historical import, incoming SMS, offline behavior, encrypted database access, exports, backup/restore, and app upgrade while preserving existing user data.
+Run the release validation listed above, then inspect the signed bundle, merged manifest, supported ABIs, and installed release on test devices. Test SMS permission grant/denial, historical import, incoming SMS, offline behavior, encrypted database access, exports, backup/restore, update checks (up to date, available, offline failure, decline, download digest/signature verification, unknown-sources permission), and app upgrade while preserving existing user data.

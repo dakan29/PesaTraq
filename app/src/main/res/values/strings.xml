@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">PesaTraQ</string>
     <string name="tab_home">Home</string>
+    <string name="tab_freedom">Freedom</string>
     <string name="tab_transactions">Transactions</string>
     <string name="tab_activity">Activity</string>
     <string name="tab_budgets">Budgets</string>
@@ -371,4 +372,29 @@
     <string name="issue_no_income_lines">No income lines were found in this document.</string>
     <string name="issue_unknown_layout">This layout was not recognised. Try a CSV bank statement or enter income manually.</string>
     <string name="issue_unsupported_format">PDFs and photos cannot be read offline yet. Enter the values manually.</string>
+    <string name="update_title">App update</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_check_description">Download the newest release from the official PesaTraQ GitHub repository.</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_current_version">Installed version: %1$s</string>
+    <string name="update_up_to_date">PesaTraQ %1$s is up to date.</string>
+    <string name="update_available_title">PesaTraQ %1$s is available</string>
+    <string name="update_available_message">A newer release is ready. Review the changes before installing.</string>
+    <string name="update_view">View update</string>
+    <string name="update_later">Not now</string>
+    <string name="update_release_notes">What’s new</string>
+    <string name="update_notes_empty">This release has no notes.</string>
+    <string name="update_download">Download update</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_downloaded">Update downloaded and verified.</string>
+    <string name="update_install">Install update</string>
+    <string name="update_install_hint">Android needs your permission to install apps from PesaTraQ. Allow it, then return and tap Install update.</string>
+    <string name="update_allow_installs">Allow app installs</string>
+    <string name="update_failed">Update check failed: %1$s</string>
+    <string name="update_download_failed">Download failed: %1$s</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_decline">Decline update</string>
+    <string name="update_verified">Downloaded from GitHub and verified against the published SHA-256 digest and PesaTraQ signing key.</string>
+    <string name="update_privacy_note">Only the update manifest and the APK you approve are downloaded. Your financial data is never sent.</string>
+    <string name="update_open_failed">Could not open the installer.</string>
 </resources>

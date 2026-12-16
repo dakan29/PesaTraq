@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PesaTraQ — privacy policy</title>
-<meta name="description" content="How PesaTraQ handles your SMS, transaction and income data: on-device processing, encrypted storage, no Internet permission.">
+<meta name="description" content="How PesaTraQ handles your SMS, transaction and income data: on-device processing, encrypted storage, and Internet access used only for app updates.">
 <meta name="theme-color" content="#176B53">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='22' fill='%23176B53'/%3E%3Ccircle cx='54' cy='54' r='39' fill='%23FFF4CC'/%3E%3Ccircle cx='54' cy='54' r='33' fill='%23D69E25'/%3E%3Ccircle cx='54' cy='54' r='27' fill='%23FFF4CC'/%3E%3Cg fill='%23176B53'%3E%3Crect x='32' y='61' width='7' height='13'/%3E%3Crect x='45' y='53' width='7' height='21'/%3E%3Crect x='58' y='44' width='7' height='30'/%3E%3Crect x='71' y='35' width='7' height='39'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -69,14 +69,14 @@
 
 <main class="wrap">
   <h1>Privacy policy</h1>
-  <p class="updated">Last updated: 14 December 2026 · Publisher: PesaTraQ · Contact: <a href="mailto:dakan29@yahoo.com?subject=PesaTraQ%20privacy">dakan29@yahoo.com</a></p>
+  <p class="updated">Last updated: 16 December 2026 · Publisher: PesaTraQ · Contact: <a href="mailto:dakan29@yahoo.com?subject=PesaTraQ%20privacy">dakan29@yahoo.com</a></p>
 
   <div class="summary">
-    <p><strong>The short version:</strong> PesaTraQ processes your financial SMS, transactions and income documents on your phone. It has no Internet permission, so it cannot upload your messages, documents or transactions anywhere. Your data stays in an encrypted database on the device unless you export or back it up yourself.</p>
+    <p><strong>The short version:</strong> PesaTraQ processes your financial SMS, transactions and income documents on your phone. It uses the Internet only to check the official GitHub repository for app updates and to download a release APK you approve. Your messages, documents and transactions are never uploaded and stay in an encrypted database on the device unless you export or back it up yourself.</p>
   </div>
 
   <h2>SMS and financial information</h2>
-  <p>PesaTraQ helps you organise financial transaction alerts on your Android device. The app is designed to work offline and does not declare Internet access.</p>
+  <p>PesaTraQ helps you organise financial transaction alerts on your Android device. Apart from app update checks and approved update downloads, the app works offline and does not transmit your financial data.</p>
   <p>If you grant SMS permission and start an import, PesaTraQ reads messages from sender addresses on its financial-sender allowlist. If you grant incoming-SMS permission, new messages from allowlisted senders can be processed for the transaction ledger. Messages outside the allowlist are not imported. You can edit the allowlist in Settings.</p>
   <p>The app extracts transaction details and stores transaction records and the original message text in its encrypted local database. The database key is protected using Android Keystore. This information remains in app-private storage unless you choose to export or back it up.</p>
 
@@ -88,8 +88,12 @@
   <h2>Sharing and exports</h2>
   <p>PesaTraQ does not upload SMS or transaction information. If you create a backup, the app encrypts it with a password you provide and saves it to a destination you select. If you export CSV, the file is written to a destination you select and is not encrypted by the app. Protect exported files and backup passwords yourself.</p>
 
+  <h2>App updates</h2>
+  <p>PesaTraQ checks for app updates automatically at startup and when you tap <strong>Settings → Check for updates</strong>. It requests a small release manifest from the official PesaTraQ GitHub repository and the PesaTraQ website mirrors, and, only after you approve an update, downloads the APK. Like any Internet request, the hosting providers can see your IP address, request time and a PesaTraQ version user-agent string. No SMS, transaction, income, freedom-plan or device-identifier data is included.</p>
+  <p>The downloaded APK is verified against a published SHA-256 digest and the PesaTraQ signing key before Android’s installer opens. You can decline an update, and update checks do not require an account.</p>
+
   <h2>Permissions and choices</h2>
-  <p>SMS permissions are used for financial-message import and incoming financial alerts. Notification permission is used for budget and money alerts. You can deny or revoke permissions in Android settings; SMS import and live SMS processing will not work without the relevant permission. Other features may continue to work with locally entered planning data.</p>
+  <p>SMS permissions are used for financial-message import and incoming financial alerts. Notification permission is used for budget and money alerts. Internet permission, together with network-state access supplied by the background-work library, is used only for update checks and approved update downloads. The install-unknown-apps permission lets Android open its installer for an update you approve after you allow app installs for PesaTraQ in Android settings; PesaTraQ does not install apps silently. You can deny or revoke permissions in Android settings; SMS import and live SMS processing will not work without the relevant permission, and update checks will fail without Internet access. Other features may continue to work with locally entered planning data.</p>
 
   <h2>Retention and deletion</h2>
   <p>Your local records remain in app storage until you clear the app's storage or uninstall the app. Clearing storage or uninstalling deletes the local database and settings. Copies you exported or backed up to a location you selected are separate files and must be deleted separately. Keep the password for an encrypted backup; the publisher cannot recover it.</p>
