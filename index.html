@@ -165,6 +165,135 @@
     .cta-row .btn { width: 100%; }
   }
   @media print { header.site, .qr-card, footer.site { display: none; } body { background: #fff; } }
+
+  /* Screenshot showcase */
+  .showcase {
+    position: relative;
+    margin: 0;
+    padding: 68px 0 74px;
+    background:
+      radial-gradient(circle at 14% 8%, rgba(125, 226, 190, .22), transparent 36%),
+      radial-gradient(circle at 86% 18%, rgba(229, 185, 80, .18), transparent 34%),
+      linear-gradient(158deg, #0b1f19 0%, #0e2c24 50%, #07130f 100%);
+    color: #eaf6f1;
+    border-top: 1px solid rgba(125, 226, 190, .16);
+    border-bottom: 1px solid rgba(125, 226, 190, .16);
+    overflow: hidden;
+  }
+  .showcase::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, .055) 1px, transparent 1px);
+    background-size: 26px 26px;
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .65), transparent 72%);
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .65), transparent 72%);
+    pointer-events: none;
+  }
+  .showcase .wrap { position: relative; z-index: 1; }
+  .showcase-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(125, 226, 190, .14);
+    color: #9ff0d4;
+    border: 1px solid rgba(125, 226, 190, .28);
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: 7px 13px;
+    border-radius: 999px;
+  }
+  .showcase-eyebrow::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #e5b950;
+    box-shadow: 0 0 12px rgba(229, 185, 80, .85);
+  }
+  .showcase h2 {
+    color: #ffffff;
+    font-size: clamp(1.9rem, 4vw, 2.75rem);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    margin: 18px 0 12px;
+    max-width: 22ch;
+  }
+  .showcase h2 .accent { color: #7DE2BE; }
+  .showcase-intro { color: #b9d4ca; font-size: 1.02rem; max-width: 62ch; margin: 0 0 38px; }
+  .showcase-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 32px 22px;
+    align-items: start;
+  }
+  @media (max-width: 979px) {
+    .showcase-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 18px; }
+  }
+  @media (max-width: 640px) {
+    .showcase { padding: 48px 0 52px; }
+    .showcase-intro { margin-bottom: 24px; }
+    .showcase-grid {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: min(74vw, 280px);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      gap: 16px;
+      margin-inline: -20px;
+      padding: 4px 20px 18px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(125, 226, 190, .35) transparent;
+    }
+    .showcase-card { scroll-snap-align: center; }
+  }
+  .showcase-card { margin: 0; }
+  .showcase-card .phone {
+    display: block;
+    position: relative;
+    background: #050a08;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 30px;
+    padding: 7px;
+    box-shadow: 0 26px 50px -18px rgba(0, 0, 0, .85), 0 0 0 1px rgba(0, 0, 0, .35), 0 0 48px -18px rgba(125, 226, 190, .38);
+    transition: transform .25s ease, box-shadow .25s ease;
+    text-decoration: none;
+  }
+  .showcase-card .phone::before {
+    content: "";
+    position: absolute;
+    top: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #020504;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .05);
+    z-index: 2;
+  }
+  .showcase-card .phone img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 23px;
+    background: #111315;
+  }
+  .showcase-card .phone:hover, .showcase-card .phone:focus-visible {
+    transform: translateY(-6px);
+    box-shadow: 0 34px 58px -18px rgba(0, 0, 0, .9), 0 0 0 1px rgba(0, 0, 0, .35), 0 0 60px -14px rgba(125, 226, 190, .55);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .showcase-card .phone { transition: none; }
+    .showcase-card .phone:hover, .showcase-card .phone:focus-visible { transform: none; }
+  }
+  .showcase-card figcaption { padding: 16px 4px 0; }
+  .showcase-card figcaption strong { display: block; color: #fff; font-size: .98rem; margin-bottom: 4px; }
+  .showcase-card figcaption span { display: block; color: #a9c8bc; font-size: .84rem; line-height: 1.45; }
+  .showcase-hint { display: none; margin: 0 0 14px; color: #a9c8bc; font-size: .82rem; }
+  @media (max-width: 640px) { .showcase-hint { display: block; } }
 </style>
 </head>
 <body>
@@ -196,6 +325,7 @@
     </a>
     <nav class="tabs" aria-label="Page sections">
       <a href="#download">Download</a>
+      <a href="#screenshots">Screenshots</a>
       <a href="#install">Install</a>
       <a href="#privacy">Privacy</a>
       <a href="#help">Help</a>
@@ -255,7 +385,124 @@
         <p class="qr-url">pesatraq.vercel.app</p>
       </aside>
     </section>
+  </div>
 
+  <section class="showcase" id="screenshots" aria-labelledby="screenshots-title">
+      <div class="wrap">
+        <span class="showcase-eyebrow">Inside PesaTraQ</span>
+        <h2 id="screenshots-title">Your money, <span class="accent">in full colour.</span></h2>
+        <p class="showcase-intro">Real screens from PesaTraQ 1.4 in dark mode: a calm monthly overview, an interactive Insights dashboard, clear decisions and charts you can tap. Swipe or scroll to explore.</p>
+        <p class="showcase-hint">Swipe to see more screens →</p>
+        <div class="showcase-grid">
+        <figure class="showcase-card">
+          <a class="phone" href="screenshots/home-720.webp" target="_blank" rel="noopener" aria-label="Open full-size screenshot: Everything at a glance">
+            <img src="screenshots/home-720.webp"
+                 srcset="screenshots/home-360.webp 360w, screenshots/home-720.webp 720w"
+                 sizes="(max-width: 640px) 74vw, (max-width: 979px) 30vw, 240px"
+                 width="720" height="1524" loading="lazy" decoding="async"
+                 alt="PesaTraQ Home dashboard showing M-PESA balance, income, expenses and top spending categories in dark mode">
+          </a>
+          <figcaption>
+            <strong>Everything at a glance</strong>
+            <span>M-PESA balance, monthly income and expenses, and top spending categories on one calm Home screen.</span>
+          </figcaption>
+        </figure>
+        <figure class="showcase-card">
+          <a class="phone" href="screenshots/insights-overview-720.webp" target="_blank" rel="noopener" aria-label="Open full-size screenshot: Your money dashboard">
+            <img src="screenshots/insights-overview-720.webp"
+                 srcset="screenshots/insights-overview-360.webp 360w, screenshots/insights-overview-720.webp 720w"
+                 sizes="(max-width: 640px) 74vw, (max-width: 979px) 30vw, 240px"
+                 width="720" height="1524" loading="lazy" decoding="async"
+                 alt="PesaTraQ Insights dashboard with month filter chips, monthly budget field and four KES summary tiles">
+          </a>
+          <figcaption>
+            <strong>Your money dashboard</strong>
+            <span>The rebuilt Insights tab with month filters, an editable budget and four live summary tiles.</span>
+          </figcaption>
+        </figure>
+        <figure class="showcase-card">
+          <a class="phone" href="screenshots/decisions-720.webp" target="_blank" rel="noopener" aria-label="Open full-size screenshot: Decisions, not just charts">
+            <img src="screenshots/decisions-720.webp"
+                 srcset="screenshots/decisions-360.webp 360w, screenshots/decisions-720.webp 720w"
+                 sizes="(max-width: 640px) 74vw, (max-width: 979px) 30vw, 240px"
+                 width="720" height="1524" loading="lazy" decoding="async"
+                 alt="PesaTraQ decisions for December showing Act now, Over pace and Watch recommendation cards">
+          </a>
+          <figcaption>
+            <strong>Decisions, not just charts</strong>
+            <span>Fuliza warnings, budget pace and category jumps turn this month’s numbers into next steps.</span>
+          </figcaption>
+        </figure>
+        <figure class="showcase-card">
+          <a class="phone" href="screenshots/spend-by-month-720.webp" target="_blank" rel="noopener" aria-label="Open full-size screenshot: Tap a chart, see the story">
+            <img src="screenshots/spend-by-month-720.webp"
+                 srcset="screenshots/spend-by-month-360.webp 360w, screenshots/spend-by-month-720.webp 720w"
+                 sizes="(max-width: 640px) 74vw, (max-width: 979px) 30vw, 240px"
+                 width="720" height="1524" loading="lazy" decoding="async"
+                 alt="PesaTraQ Spend by month bar chart with the September bar selected and a tap caption showing budget details">
+          </a>
+          <figcaption>
+            <strong>Tap a chart, see the story</strong>
+            <span>Spend by month against budget, with tap-to-view details and month filtering built into the chart.</span>
+          </figcaption>
+        </figure>
+        <figure class="showcase-card">
+          <a class="phone" href="screenshots/categories-720.webp" target="_blank" rel="noopener" aria-label="Open full-size screenshot: Where the money goes">
+            <img src="screenshots/categories-720.webp"
+                 srcset="screenshots/categories-360.webp 360w, screenshots/categories-720.webp 720w"
+                 sizes="(max-width: 640px) 74vw, (max-width: 979px) 30vw, 240px"
+                 width="720" height="1524" loading="lazy" decoding="async"
+                 alt="PesaTraQ Where the money goes category bar list with coloured bars and foreign currency shown separately">
+          </a>
+          <figcaption>
+            <strong>Where the money goes</strong>
+            <span>Colour-coded category bars make the biggest spending areas obvious — and foreign currency stays separate.</span>
+          </figcaption>
+        </figure>
+        <figure class="showcase-card">
+          <a class="phone" href="screenshots/when-you-spend-720.webp" target="_blank" rel="noopener" aria-label="Open full-size screenshot: Know your rhythm">
+            <img src="screenshots/when-you-spend-720.webp"
+                 srcset="screenshots/when-you-spend-360.webp 360w, screenshots/when-you-spend-720.webp 720w"
+                 sizes="(max-width: 640px) 74vw, (max-width: 979px) 30vw, 240px"
+                 width="720" height="1524" loading="lazy" decoding="async"
+                 alt="PesaTraQ When you spend heatmap and Top payees ranking in dark mode">
+          </a>
+          <figcaption>
+            <strong>Know your rhythm</strong>
+            <span>A day-and-hour spending heatmap and ranked payees reveal the habits behind the totals.</span>
+          </figcaption>
+        </figure>
+        <figure class="showcase-card">
+          <a class="phone" href="screenshots/foreign-currency-720.webp" target="_blank" rel="noopener" aria-label="Open full-size screenshot: Every currency, kept honest">
+            <img src="screenshots/foreign-currency-720.webp"
+                 srcset="screenshots/foreign-currency-360.webp 360w, screenshots/foreign-currency-720.webp 720w"
+                 sizes="(max-width: 640px) 74vw, (max-width: 979px) 30vw, 240px"
+                 width="720" height="1524" loading="lazy" decoding="async"
+                 alt="PesaTraQ Foreign currency panel listing USD and ZAR payments in their own currencies with explanatory notes">
+          </a>
+          <figcaption>
+            <strong>Every currency, kept honest</strong>
+            <span>USD and ZAR amounts stay in their own currencies while KES drives budgets, charts and totals.</span>
+          </figcaption>
+        </figure>
+        <figure class="showcase-card">
+          <a class="phone" href="screenshots/transactions-720.webp" target="_blank" rel="noopener" aria-label="Open full-size screenshot: Every transaction, searchable">
+            <img src="screenshots/transactions-720.webp"
+                 srcset="screenshots/transactions-360.webp 360w, screenshots/transactions-720.webp 720w"
+                 sizes="(max-width: 640px) 74vw, (max-width: 979px) 30vw, 240px"
+                 width="720" height="1524" loading="lazy" decoding="async"
+                 alt="PesaTraQ Transactions ledger showing searchable SMS-imported transactions with categories and amounts">
+          </a>
+          <figcaption>
+            <strong>Every transaction, searchable</strong>
+            <span>A clean ledger of SMS-imported payments, transfers, refunds and Fuliza activity.</span>
+          </figcaption>
+        </figure>
+        </div>
+      </div>
+  </section>
+
+  <div class="wrap">
     <section class="block" id="install">
       <h2>Install on your Android phone</h2>
       <p class="sub">Takes about two minutes. Use the phone itself — the download will not install on an iPhone or a computer.</p>
