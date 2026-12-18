@@ -1,19 +1,21 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3",
-  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.3-universal.apk",
-  "sha256": "5e5ffe44b2cc80b414029ca934c0e50de720ebdcf89fee2feb692ec04ca8af57",
-  "publishedAt": "2026-12-16",
+  "versionCode": 5,
+  "versionName": "1.4",
+  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.4-universal.apk",
+  "sha256": "0f75f15cd93f4d3e16443ae810582e957b41488cf744cf66295576611faefc4d",
+  "publishedAt": "2026-12-18",
   "notes": [
-    "Freedom plan now has its own bottom navigation tab.",
-    "Check for updates in Settings; a new release opens in a details screen with install or decline choices.",
-    "PesaTraQ checks the official GitHub repository for updates at startup.",
-    "Update checks only fetch the release manifest and the APK you approve; no financial data is sent."
+    "Insights is now a full money dashboard with month chips, an editable monthly budget and four summary tiles.",
+    "Three decision cards highlight Fuliza dependence, big category rises and budget pace for the latest month.",
+    "Six Canvas charts — spend by month, Fuliza dependence, where the money goes, month burn-down, when you spend and top payees — show tap-to-view details and month filtering.",
+    "Foreign currency payments stay in their own currency and are never converted; data tables and notes show how the numbers were built.",
+    "Charts, tables and layouts scale cleanly to 200% text, with updated English and Swahili strings in light and dark themes."
   ],
   "notesSw": [
-    "Mpango wa uhuru sasa una kichupo chake cha chini cha urambazaji.",
-    "Angalia masasisho kwenye Mipangilio; toleo jipya hufunguka kwenye skrini ya maelezo na chaguo la kusakinisha au kukataa.",
-    "PesaTraQ huangalia masasisho kwenye hazina rasmi ya GitHub wakati wa kuanza.",
-    "Ukaguzi wa masasisho hupakua tu faili ya sasisho na APK unayoidhinisha; hakuna data ya kifedha inayotumwa."
+    "Insights sasa ni dashibodi kamili ya fedha yenye vitufe vya miezi, bajeti ya mwezi inayoweza kuhaririwa na kadi nne za muhtasari.",
+    "Kadi tatu za maamuzi zinaonyesha utegemeaji wa Fuliza, ongezeko kubwa la makundi na mwendo wa bajeti kwa mwezi wa hivi karibuni.",
+    "Chati sita za Canvas — matumizi kwa mwezi, utegemeaji wa Fuliza, fedha zinaenda wapi, kupungua kwa mwezi, unapotumia na walipwaji wakuu — zinaonyesha maelezo kwa kugusa na kuchuja kwa mwezi.",
+    "Malipo ya fedha za kigeni yanabaki katika sarafu zake na hayabadilishwi kamwe; jedwali la data na maelezo yanaonyesha jinsi namba zilivyopatikana.",
+    "Chati, jedwali na mpangilio hukua vizuri hadi 200% ya maandishi, na maandishi ya Kiingereza na Kiswahili yamesasishwa katika mandhari ya mwanga na giza."
   ]
 }
