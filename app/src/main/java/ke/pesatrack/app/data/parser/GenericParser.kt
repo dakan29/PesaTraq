@@ -15,7 +15,7 @@ class GenericParser : MessageParser {
         } catch (_: ArithmeticException) {
             return ParseResult.Failed("Transaction amount is outside the supported range")
         }
-        val source = sourceFor(sender)
+        val source = sourceFor(sender, body)
         val type = when {
             source == ke.pesatrack.app.domain.TxSource.LOAN_APP && direction in repaymentWords ->
                 TxType.LOAN_REPAY

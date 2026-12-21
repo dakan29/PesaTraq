@@ -156,6 +156,7 @@
     <string name="period_all_time">Muda wote</string>
     <string name="wallet_period_net">Jumla</string>
     <string name="wallet_transaction_count">Miamala %1$d</string>
+    <string name="wallets_tap_hint">Tazama mapato na matumizi</string>
     <string name="back">Rudi</string>
     <string name="alert_action_cut">Punguza matumizi ya kila siku kwa takriban %1$s.</string>
     <string name="alert_action_debt">Fikiria kulipa zaidi kwa deni lenye riba kubwa.</string>
@@ -265,6 +266,8 @@
     <string name="freedom_needs">Mahitaji (%)</string>
     <string name="freedom_never">Haijakadiriwa</string>
     <string name="freedom_no_debts">Hakuna madeni yaliyoongezwa.</string>
+    <string name="freedom_mobile_loans_note">Salio la Fuliza na mikopo mingine ya simu huongezwa kiotomatiki kutoka ujumbe wako.</string>
+    <string name="freedom_debt_automatic">Hufuatiliwa kiotomatiki</string>
     <string name="freedom_not_set_up">Weka mpango wako wa uhuru kuona namba ya uhuru na tarehe inayotarajiwa.</string>
     <string name="freedom_number">Namba ya uhuru</string>
     <string name="freedom_plan_failed">Imeshindikana kuhifadhi mpango: %1$s</string>

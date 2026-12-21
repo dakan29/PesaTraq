@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -650,6 +651,7 @@ private fun WalletsScreen(
     var allTime by remember { mutableStateOf(false) }
     var allTimeTransactions by remember { mutableStateOf<List<TransactionEntity>>(emptyList()) }
     var allTimeLoading by remember { mutableStateOf(false) }
+    var selectedWallet by remember { mutableStateOf<Wallet?>(null) }
     LaunchedEffect(allTime, refreshToken) {
         if (allTime) {
             allTimeLoading = true
@@ -662,18 +664,46 @@ private fun WalletsScreen(
     val (monthStart, monthEnd) = remember { currentMonthRange() }
     val categoryKinds = remember(data.categories) { data.categories.associate { it.id to it.kind } }
     val walletTransactions = if (allTime) allTimeTransactions else data.monthTransactions
+    val start = if (allTime) null else monthStart
+    val end = if (allTime) null else monthEnd
     val summaries = remember(walletTransactions, categoryKinds, allTime) {
         Wallet.values().mapNotNull { wallet ->
             wallet.totalsFor(
                 transactions = walletTransactions,
                 categoryKinds = categoryKinds,
-                start = if (allTime) null else monthStart,
-                end = if (allTime) null else monthEnd
+                start = start,
+                end = end
             )
         }
     }
     val totalIncome = remember(summaries) { summaries.sumOf { it.incomeCents } }
     val totalExpense = remember(summaries) { summaries.sumOf { it.expenseCents } }
+    val selected = selectedWallet
+    BackHandler(enabled = selected != null) { selectedWallet = null }
+
+    if (selected != null) {
+        val rows = remember(walletTransactions, categoryKinds, selected, allTime) {
+            walletRowsFor(selected, walletTransactions, start, end)
+        }
+        val incomeRows = remember(rows, categoryKinds) {
+            rows.filter { categoryKinds[it.categoryId] == CategoryKind.INCOME }
+        }
+        val expenseRows = remember(rows, categoryKinds) {
+            rows.filter { categoryKinds[it.categoryId] == CategoryKind.EXPENSE }
+        }
+        WalletDetailScreen(
+            wallet = selected,
+            totals = summaries.firstOrNull { it.wallet == selected },
+            incomeRows = incomeRows,
+            expenseRows = expenseRows,
+            categories = data.categories,
+            loading = loading || (allTime && allTimeLoading),
+            allTime = allTime,
+            onPeriodChange = { allTime = it },
+            onBack = { selectedWallet = null }
+        )
+        return
+    }
 
     ScreenColumn {
         DetailHeader(stringResource(R.string.wallets_title), onBack)
@@ -704,9 +734,115 @@ private fun WalletsScreen(
             }
             else -> {
                 WalletCombinedCard(totalIncome, totalExpense)
-                summaries.forEach { totals -> WalletTotalsCard(totals) }
+                summaries.forEach { totals ->
+                    WalletTotalsCard(totals) { selectedWallet = totals.wallet }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun WalletDetailScreen(
+    wallet: Wallet,
+    totals: WalletTotals?,
+    incomeRows: List<TransactionEntity>,
+    expenseRows: List<TransactionEntity>,
+    categories: List<CategoryEntity>,
+    loading: Boolean,
+    allTime: Boolean,
+    onPeriodChange: (Boolean) -> Unit,
+    onBack: () -> Unit
+) {
+    val incomeCents = totals?.incomeCents ?: 0L
+    val expenseCents = totals?.expenseCents ?: 0L
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)
+    ) {
+        item {
+            DetailHeader(walletLabel(wallet), onBack)
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InsightPeriodButton(
+                    stringResource(R.string.month_current),
+                    !allTime,
+                    Modifier.weight(1f)
+                ) { onPeriodChange(false) }
+                InsightPeriodButton(
+                    stringResource(R.string.period_all_time),
+                    allTime,
+                    Modifier.weight(1f)
+                ) { onPeriodChange(true) }
+            }
+        }
+        if (loading) {
+            item { CenterProgress() }
+        } else {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.padding(MaterialTheme.spacing.medium),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.wallet_transaction_count, totals?.count ?: 0),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        WalletSummaryRows(incomeCents, expenseCents)
+                    }
+                }
+            }
+            if (incomeRows.isEmpty() && expenseRows.isEmpty()) {
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.wallets_empty),
+                            Modifier.padding(MaterialTheme.spacing.medium)
+                        )
+                    }
+                }
+            }
+            if (incomeRows.isNotEmpty()) {
+                item {
+                    WalletSectionHeader(
+                        label = stringResource(R.string.income),
+                        cents = incomeCents,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                items(incomeRows, key = { it.id }) { transaction ->
+                    TransactionRow(transaction, categories)
+                }
+            }
+            if (expenseRows.isNotEmpty()) {
+                item {
+                    WalletSectionHeader(
+                        label = stringResource(R.string.expenses),
+                        cents = expenseCents,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                items(expenseRows, key = { it.id }) { transaction ->
+                    TransactionRow(transaction, categories)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WalletSectionHeader(label: String, cents: Long, color: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            formatMoney(cents),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = color
+        )
     }
 }
 
@@ -723,17 +859,7 @@ private fun Wallet.totalsFor(
     start: Long?,
     end: Long?
 ): WalletTotals? {
-    val rows = transactions.filter { transaction ->
-        transaction.currency.equals("KES", ignoreCase = true) &&
-            (start == null || transaction.timestamp >= start) &&
-            (end == null || transaction.timestamp < end) &&
-            walletOf(
-                transaction.sender,
-                transaction.source,
-                transaction.counterparty,
-                transaction.rawBody
-            ) == this
-    }
+    val rows = walletRowsFor(this, transactions, start, end)
     val income = rows
         .filter { categoryKinds[it.categoryId] == CategoryKind.INCOME }
         .sumOf { it.amountCents }
@@ -742,6 +868,44 @@ private fun Wallet.totalsFor(
         .sumOf { it.amountCents + it.feeCents }
     return if (income == 0L && expense == 0L) null
     else WalletTotals(this, income, expense, rows.size)
+}
+
+private fun walletRowsFor(
+    wallet: Wallet,
+    transactions: List<TransactionEntity>,
+    start: Long?,
+    end: Long?
+): List<TransactionEntity> = transactions.filter { transaction ->
+    transaction.currency.equals("KES", ignoreCase = true) &&
+        (start == null || transaction.timestamp >= start) &&
+        (end == null || transaction.timestamp < end) &&
+        walletOf(
+            transaction.sender,
+            transaction.source,
+            transaction.counterparty,
+            transaction.rawBody
+        ) == wallet
+}
+
+@Composable
+private fun WalletSummaryRows(incomeCents: Long, expenseCents: Long) {
+    WalletMoneyRow(
+        stringResource(R.string.income),
+        incomeCents,
+        MaterialTheme.colorScheme.primary
+    )
+    WalletMoneyRow(
+        stringResource(R.string.expenses),
+        expenseCents,
+        MaterialTheme.colorScheme.error
+    )
+    HorizontalDivider()
+    WalletMoneyRow(
+        stringResource(R.string.wallet_period_net),
+        incomeCents - expenseCents,
+        if (incomeCents - expenseCents < 0) MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.primary
+    )
 }
 
 @Composable
@@ -755,30 +919,14 @@ private fun WalletCombinedCard(incomeCents: Long, expenseCents: Long) {
                 stringResource(R.string.wallets_combined),
                 style = MaterialTheme.typography.titleMedium
             )
-            WalletMoneyRow(
-                stringResource(R.string.income),
-                incomeCents,
-                MaterialTheme.colorScheme.primary
-            )
-            WalletMoneyRow(
-                stringResource(R.string.expenses),
-                expenseCents,
-                MaterialTheme.colorScheme.error
-            )
-            HorizontalDivider()
-            WalletMoneyRow(
-                stringResource(R.string.wallet_period_net),
-                incomeCents - expenseCents,
-                if (incomeCents - expenseCents < 0) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.primary
-            )
+            WalletSummaryRows(incomeCents, expenseCents)
         }
     }
 }
 
 @Composable
-private fun WalletTotalsCard(totals: WalletTotals) {
-    Card(Modifier.fillMaxWidth()) {
+private fun WalletTotalsCard(totals: WalletTotals, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(
             Modifier.padding(MaterialTheme.spacing.medium),
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -802,6 +950,11 @@ private fun WalletTotalsCard(totals: WalletTotals) {
                 stringResource(R.string.expenses),
                 totals.expenseCents,
                 MaterialTheme.colorScheme.error
+            )
+            Text(
+                stringResource(R.string.wallets_tap_hint),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
             )
         }
     }

@@ -12,6 +12,8 @@ class SenderDirectoryTest {
         assertEquals(SenderGroup.MOBILE_MONEY, SenderDirectory.profile("MPESA").group)
         assertEquals("KCB M-PESA", SenderDirectory.profile("KCBMPESA").displayName)
         assertEquals(SenderGroup.LENDER, SenderDirectory.profile("TALA").group)
+        assertEquals("Zenka", SenderDirectory.profile("ZENKA").displayName)
+        assertEquals(SenderGroup.LENDER, SenderDirectory.profile("OKASH").group)
     }
 
     @Test

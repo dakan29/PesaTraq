@@ -156,6 +156,7 @@
     <string name="period_all_time">All time</string>
     <string name="wallet_period_net">Net</string>
     <string name="wallet_transaction_count">%1$d transactions</string>
+    <string name="wallets_tap_hint">View income and expenses</string>
     <string name="back">Back</string>
     <string name="alert_action_cut">Cut daily spending by about %1$s.</string>
     <string name="alert_action_debt">Consider paying extra on the highest-interest debt.</string>
@@ -265,6 +266,8 @@
     <string name="freedom_needs">Needs (%)</string>
     <string name="freedom_never">Not projected</string>
     <string name="freedom_no_debts">No debts added.</string>
+    <string name="freedom_mobile_loans_note">Fuliza and other mobile loan balances are added automatically from your messages.</string>
+    <string name="freedom_debt_automatic">Tracked automatically</string>
     <string name="freedom_not_set_up">Set up your freedom plan to see your freedom number and projected date.</string>
     <string name="freedom_number">Freedom number</string>
     <string name="freedom_plan_failed">Could not save plan: %1$s</string>

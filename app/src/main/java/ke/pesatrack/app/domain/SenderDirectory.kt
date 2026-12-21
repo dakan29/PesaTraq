@@ -31,7 +31,13 @@ object SenderDirectory {
         "SIDIAN" to SenderProfile("Sidian Bank", SenderGroup.BANK),
         "TALA" to SenderProfile("Tala", SenderGroup.LENDER),
         "BRANCH" to SenderProfile("Branch", SenderGroup.LENDER),
-        "FAULU" to SenderProfile("Faulu", SenderGroup.LENDER)
+        "FAULU" to SenderProfile("Faulu", SenderGroup.LENDER),
+        "ZENKA" to SenderProfile("Zenka", SenderGroup.LENDER),
+        "OKASH" to SenderProfile("Okash", SenderGroup.LENDER),
+        "OPESA" to SenderProfile("Opesa", SenderGroup.LENDER),
+        "FINSA" to SenderProfile("Finsa", SenderGroup.LENDER),
+        "KASH" to SenderProfile("Kash", SenderGroup.LENDER),
+        "PEZESHA" to SenderProfile("Pezesha", SenderGroup.LENDER)
     )
 
     fun profile(raw: String): SenderProfile {

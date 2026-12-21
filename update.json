@@ -1,21 +1,17 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4",
-  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.4-universal.apk",
-  "sha256": "0f75f15cd93f4d3e16443ae810582e957b41488cf744cf66295576611faefc4d",
-  "publishedAt": "2026-12-18",
+  "versionCode": 6,
+  "versionName": "1.5",
+  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.5-universal.apk",
+  "sha256": "f296e8717b5b174666e0168ee68fe70ad56510383013e13bd43469d45d83a5c1",
+  "publishedAt": "2026-12-21",
   "notes": [
-    "Insights is now a full money dashboard with month chips, an editable monthly budget and four summary tiles.",
-    "Three decision cards highlight Fuliza dependence, big category rises and budget pace for the latest month.",
-    "Six Canvas charts — spend by month, Fuliza dependence, where the money goes, month burn-down, when you spend and top payees — show tap-to-view details and month filtering.",
-    "Foreign currency payments stay in their own currency and are never converted; data tables and notes show how the numbers were built.",
-    "Charts, tables and layouts scale cleanly to 200% text, with updated English and Swahili strings in light and dark themes."
+    "Tap any wallet card for a drill-down of that wallet's income, expenses and matching transactions, for this month or all time.",
+    "Freedom now tracks Fuliza and other mobile loan balances automatically from your messages, with no manual debt entry needed.",
+    "Loan messages from senders such as M-Shwari, KCB M-PESA, Faulu, Zenka, Okash, Opesa, Finsa, Kash and Pezesha are recognised, manual debts stay alongside automatic ones, and automatic loans are clearly marked in the debt list."
   ],
   "notesSw": [
-    "Insights sasa ni dashibodi kamili ya fedha yenye vitufe vya miezi, bajeti ya mwezi inayoweza kuhaririwa na kadi nne za muhtasari.",
-    "Kadi tatu za maamuzi zinaonyesha utegemeaji wa Fuliza, ongezeko kubwa la makundi na mwendo wa bajeti kwa mwezi wa hivi karibuni.",
-    "Chati sita za Canvas — matumizi kwa mwezi, utegemeaji wa Fuliza, fedha zinaenda wapi, kupungua kwa mwezi, unapotumia na walipwaji wakuu — zinaonyesha maelezo kwa kugusa na kuchuja kwa mwezi.",
-    "Malipo ya fedha za kigeni yanabaki katika sarafu zake na hayabadilishwi kamwe; jedwali la data na maelezo yanaonyesha jinsi namba zilivyopatikana.",
-    "Chati, jedwali na mpangilio hukua vizuri hadi 200% ya maandishi, na maandishi ya Kiingereza na Kiswahili yamesasishwa katika mandhari ya mwanga na giza."
+    "Gusa kadi yoyote ya pochi kuona mapato, matumizi na miamala inayolingana ya pochi hiyo, kwa mwezi huu au muda wote.",
+    "Uhuru hufuatilia Fuliza na mikopo mingine ya simu kiotomatiki kutoka ujumbe wako, bila kuongeza deni mwenyewe.",
+    "Ujumbe wa mikopo kutoka kwa watumaji kama M-Shwari, KCB M-PESA, Faulu, Zenka, Okash, Opesa, Finsa, Kash na Pezesha hutambuliwa, madeni ya mkono hubaki pamoja na ya kiotomatiki, na mikopo ya kiotomatiki huonyeshwa wazi kwenye orodha ya madeni."
   ]
 }

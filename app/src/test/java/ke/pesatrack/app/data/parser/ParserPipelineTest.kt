@@ -121,6 +121,39 @@ class ParserPipelineTest {
     }
 
     @Test
+    fun `loan app sender variants are detected from sender or loan wording`() {
+        val loan = pipeline.parse(
+            "ZENKA",
+            "Your loan of KES 3,000.00 has been disbursed to your account.",
+            receivedAt = 1L
+        )
+        assertTrue(loan is ParseResult.Success)
+        val loanTx = (loan as ParseResult.Success).transaction
+        assertEquals(TxSource.LOAN_APP, loanTx.source)
+        assertEquals(TxType.LOAN_DRAW, loanTx.type)
+
+        val mpesaLoan = pipeline.parse(
+            "KCB M-PESA",
+            "Your KCB M-PESA loan of KES 2,000.00 has been disbursed.",
+            receivedAt = 1L
+        )
+        assertTrue(mpesaLoan is ParseResult.Success)
+        assertEquals(
+            TxSource.LOAN_APP,
+            (mpesaLoan as ParseResult.Success).transaction.source
+        )
+
+        val fauluBank = pipeline.parse(
+            "FAULU",
+            "Acc XXXX debited with KES 2,500.00 on 05/11/2026. Ref RENT NOV. Bal KES 37,620.55",
+            receivedAt = 1L
+        )
+        assertTrue(fauluBank is ParseResult.Success)
+        assertEquals(TxSource.BANK, (fauluBank as ParseResult.Success).transaction.source)
+        assertEquals(TxType.BANK_DEBIT, fauluBank.transaction.type)
+    }
+
+    @Test
     fun fulizaDrawUsesReceivedTimeNotTheRepaymentDueDate() {
         val received = 1_796_000_000_000L
         val body = "SHK1A2B3C72 Confirmed. Fuliza M-PESA amount is Ksh200.00. " +

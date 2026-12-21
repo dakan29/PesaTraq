@@ -73,6 +73,20 @@ interface TransactionDao {
     suspend fun walletBalanceRows(): List<TransactionEntity>
 
     /**
+     * Rows needed to track Fuliza and other mobile loan balances automatically: draws,
+     * repayments and Fuliza messages that report a total outstanding amount.
+     */
+    @Query(
+        """SELECT * FROM transactions
+           WHERE hidden = 0 AND duplicateOfId IS NULL
+             AND (type IN ('FULIZA_DRAW', 'FULIZA_REPAY', 'LOAN_DRAW', 'LOAN_REPAY')
+                  OR source = 'LOAN_APP'
+                  OR rawBody LIKE '%Fuliza%outstanding%')
+           ORDER BY timestamp, id"""
+    )
+    suspend fun mobileLoanRows(): List<TransactionEntity>
+
+    /**
      * Recurring detection only considers the Subscriptions and Utilities categories, so
      * narrow the scan in SQL instead of walking every transaction.
      */

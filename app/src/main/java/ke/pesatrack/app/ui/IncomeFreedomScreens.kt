@@ -763,6 +763,11 @@ internal fun FreedomDashboardScreen(
                 }
             }
             Text(
+                stringResource(R.string.freedom_mobile_loans_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
                 stringResource(
                     if (planner.profile.payoffStrategy == "SNOWBALL") R.string.freedom_snowball
                     else R.string.freedom_avalanche
@@ -790,18 +795,25 @@ internal fun FreedomDashboardScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(debt.name, style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "${formatMoney(debt.balanceCents)} · ${String.format(Locale.getDefault(), "%.1f%%", debt.annualRatePercent)} · ${formatMoney(debt.minimumPaymentCents)}/mo",
+                                    if (debt.automatic) {
+                                        "${formatMoney(debt.balanceCents)} · ${stringResource(R.string.freedom_debt_automatic)}"
+                                    } else {
+                                        "${formatMoney(debt.balanceCents)} · ${String.format(Locale.getDefault(), "%.1f%%", debt.annualRatePercent)} · ${formatMoney(debt.minimumPaymentCents)}/mo"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = {
-                                scope.launch {
-                                    database.freedomDao().deleteDebt(debt.id)
-                                    onRefresh()
+                            val debtId = debt.id
+                            if (!debt.automatic && debtId != null) {
+                                IconButton(onClick = {
+                                    scope.launch {
+                                        database.freedomDao().deleteDebt(debtId)
+                                        onRefresh()
+                                    }
+                                }) {
+                                    Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.remove))
                                 }
-                            }) {
-                                Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.remove))
                             }
                         }
                     }

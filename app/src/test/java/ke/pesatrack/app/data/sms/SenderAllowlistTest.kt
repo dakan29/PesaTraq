@@ -34,6 +34,20 @@ class SenderAllowlistTest {
     }
 
     @Test
+    fun mobileLoanSendersAreReadByDefault() {
+        val expanded = expandKnownSenderAliases(defaultFinancialSenders())
+
+        assertTrue("TALA" in expanded)
+        assertTrue("MSHWARI" in expanded)
+        assertTrue("ZENKA" in expanded)
+        assertTrue("OKASH" in expanded)
+        assertTrue("OPESA" in expanded)
+        assertTrue("FINSA" in expanded)
+        assertTrue("KASH" in expanded)
+        assertTrue("PEZESHA" in expanded)
+    }
+
+    @Test
     fun senderMatchingIgnoresSpacingCaseAndPunctuation() {
         assertEquals("KENYAPOWER", "Kenya Power".compactForMatching())
         assertEquals("KPLC", "kplc".compactForMatching())

@@ -6,7 +6,6 @@ import java.time.ZoneId
 import ke.pesatrack.app.data.db.AppDatabase
 import ke.pesatrack.app.data.db.BudgetEntity
 import ke.pesatrack.app.data.db.CategoryEntity
-import ke.pesatrack.app.data.db.DebtEntity
 import ke.pesatrack.app.data.db.FreedomProfileEntity
 import ke.pesatrack.app.domain.alerts.AlertAction
 import ke.pesatrack.app.domain.alerts.AlertEngine
@@ -22,11 +21,21 @@ import ke.pesatrack.app.domain.freedom.DebtPlan
 import ke.pesatrack.app.domain.freedom.FreedomEngine
 import ke.pesatrack.app.domain.freedom.FreedomInputs
 import ke.pesatrack.app.domain.freedom.FreedomProjection
+import ke.pesatrack.app.domain.freedom.MobileLoanDebts
 import ke.pesatrack.app.domain.freedom.PayoffStrategy
 import ke.pesatrack.app.domain.income.IncomeAnalytics
 import ke.pesatrack.app.domain.income.IncomeSummary
 
 enum class IncomeSource { LEDGER, SMS }
+
+data class PlannerDebt(
+    val id: Long?,
+    val name: String,
+    val balanceCents: Long,
+    val annualRatePercent: Double,
+    val minimumPaymentCents: Long,
+    val automatic: Boolean
+)
 
 data class PlannerSnapshot(
     val profile: FreedomProfileEntity,
@@ -42,7 +51,7 @@ data class PlannerSnapshot(
     val wantsCents: Long,
     val savingsCents: Long,
     val debtMinimumsCents: Long,
-    val debts: List<DebtEntity>,
+    val debts: List<PlannerDebt>,
     val budgets: List<BudgetEntity>,
     val categories: List<CategoryEntity>,
     val categorySpend: Map<Long, Long>,
@@ -120,6 +129,31 @@ object FinancePlanner {
                 .sumOf { it.amountCents }
         }
         val savingsThisMonth = savingsFromExpenses + goalContributions
+        val manualDebts = database.freedomDao().debts()
+        val automaticDebts = MobileLoanDebts
+            .compute(database.transactionDao().mobileLoanRows())
+            .filter { mobile ->
+                manualDebts.none { it.name.trim().equals(mobile.name.trim(), ignoreCase = true) }
+            }
+        val debts = manualDebts.map {
+            PlannerDebt(
+                id = it.id,
+                name = it.name,
+                balanceCents = it.balanceCents,
+                annualRatePercent = it.annualRatePercent,
+                minimumPaymentCents = it.minimumPaymentCents,
+                automatic = false
+            )
+        } + automaticDebts.map {
+            PlannerDebt(
+                id = null,
+                name = it.name,
+                balanceCents = it.outstandingCents,
+                annualRatePercent = 0.0,
+                minimumPaymentCents = 0L,
+                automatic = true
+            )
+        }
         val budgets = database.budgetDao().all()
         val budgetInputs = buildList {
             budgets.forEach { budget ->
@@ -151,7 +185,7 @@ object FinancePlanner {
                 incomeCents = planningIncome,
                 expensesCents = smsCurrent.expenseCents,
                 fixedCostsCents = fixed,
-                debtMinimumsCents = database.freedomDao().debts().sumOf { it.minimumPaymentCents },
+                debtMinimumsCents = debts.sumOf { it.minimumPaymentCents },
                 needsCents = needs,
                 wantsCents = wants,
                 savingsCents = savingsThisMonth,
@@ -172,7 +206,6 @@ object FinancePlanner {
         } else {
             monthlyExpenses.takeIf { it > 0 } ?: (planningIncome * 40 / 100)
         }
-        val debts = database.freedomDao().debts()
         val projection = FreedomEngine.project(
             FreedomInputs(
                 currentAge = profile.age,

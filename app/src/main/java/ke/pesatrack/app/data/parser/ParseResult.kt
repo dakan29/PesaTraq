@@ -90,7 +90,7 @@ internal fun buildTransaction(
     source: TxSource? = null
 ): ParsedTx = ParsedTx(
     code = body.codeOrNull(),
-    source = source ?: sourceFor(sender),
+    source = source ?: sourceFor(sender, body),
     type = type,
     amountCents = amountCents,
     feeCents = feeCents,
@@ -104,12 +104,21 @@ internal fun buildTransaction(
     currency = currency
 )
 
-internal fun sourceFor(sender: String): TxSource {
+private val LOAN_APP_SENDERS = listOf(
+    "TALA", "BRANCH", "MSHWARI", "M-SHWARI", "FULIZA",
+    "ZENKA", "OKASH", "OPESA", "FINSA", "KASH", "PEZESHA"
+)
+
+private val LOAN_BANK_SENDERS = listOf("FAULU", "KCBMPESA", "KCB M-PESA")
+private val LOAN_MESSAGE_HINTS = listOf("LOAN", "DISBURS", "REPAY", "FULIZA")
+
+internal fun sourceFor(sender: String, body: String = ""): TxSource {
     val address = sender.uppercase()
     return when {
         address.contains("AIRTEL") -> TxSource.AIRTEL
-        listOf("TALA", "BRANCH", "MSHWARI", "M-SHWARI", "FULIZA").any(address::contains) ->
-            TxSource.LOAN_APP
+        LOAN_APP_SENDERS.any(address::contains) -> TxSource.LOAN_APP
+        LOAN_BANK_SENDERS.any(address::contains) &&
+            LOAN_MESSAGE_HINTS.any(body.uppercase()::contains) -> TxSource.LOAN_APP
         address.contains("MPESA") || address.contains("M-PESA") -> TxSource.MPESA
         else -> TxSource.BANK
     }
