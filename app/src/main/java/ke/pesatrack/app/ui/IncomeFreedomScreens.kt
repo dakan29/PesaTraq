@@ -1,4 +1,6 @@
 package ke.pesatrack.app.ui
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalConfiguration
 
 import android.Manifest
 import android.app.DatePickerDialog
@@ -128,6 +130,7 @@ private fun IncomeOverviewScreenInternal(
     onDocuments: () -> Unit,
     onRefresh: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     var showAdd by remember { mutableStateOf(false) }
     var photoHash by remember { mutableStateOf<String?>(null) }
@@ -247,7 +250,7 @@ private fun IncomeOverviewScreenInternal(
                                     onRefresh()
                                 } catch (error: Exception) {
                                     snackbar.showSnackbar(
-                                        context.getString(R.string.income_save_failed)
+                                        resources.getString(R.string.income_save_failed)
                                     )
                                 }
                             }
@@ -306,7 +309,7 @@ private fun IncomeOverviewScreenInternal(
             onSaved = {
                 showAdd = false
                 photoHash = null
-                scope.launch { snackbar.showSnackbar(context.getString(R.string.income_saved)) }
+                scope.launch { snackbar.showSnackbar(resources.getString(R.string.income_saved)) }
                 onRefresh()
             }
         )
@@ -593,6 +596,8 @@ internal fun FreedomDashboardScreen(
     onAlerts: () -> Unit,
     onRefresh: () -> Unit
 ) {
+    val resources = LocalResources.current
+    val locale = LocalConfiguration.current.locales[0]
     val context = LocalContext.current
     val planner = data.planner
     var showDebtDialog by remember { mutableStateOf(false) }
@@ -708,7 +713,7 @@ internal fun FreedomDashboardScreen(
                     )
                     FreedomStatRow(
                         stringResource(R.string.freedom_real_return),
-                        String.format(Locale.getDefault(), "%.1f%%", projection.realReturnPercent)
+                        String.format(locale, "%.1f%%", projection.realReturnPercent)
                     )
                     Text(
                         stringResource(
@@ -798,7 +803,7 @@ internal fun FreedomDashboardScreen(
                                     if (debt.automatic) {
                                         "${formatMoney(debt.balanceCents)} · ${stringResource(R.string.freedom_debt_automatic)}"
                                     } else {
-                                        "${formatMoney(debt.balanceCents)} · ${String.format(Locale.getDefault(), "%.1f%%", debt.annualRatePercent)} · ${formatMoney(debt.minimumPaymentCents)}/mo"
+                                        "${formatMoney(debt.balanceCents)} · ${String.format(locale, "%.1f%%", debt.annualRatePercent)} · ${formatMoney(debt.minimumPaymentCents)}/mo"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -839,7 +844,7 @@ internal fun FreedomDashboardScreen(
                         showDebtDialog = false
                         onRefresh()
                     } catch (error: Exception) {
-                        snackbar.showSnackbar(error.localizedMessage ?: context.getString(R.string.load_data_failed))
+                        snackbar.showSnackbar(error.localizedMessage ?: resources.getString(R.string.load_data_failed))
                     }
                 }
             }
@@ -927,6 +932,7 @@ internal fun FreedomSetupScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val profile = data.planner?.profile ?: FreedomProfileEntity()
     val planner = data.planner
@@ -1056,12 +1062,12 @@ internal fun FreedomSetupScreen(
                                 )
                             )
                         }
-                        snackbar.showSnackbar(context.getString(R.string.freedom_plan_saved))
+                        snackbar.showSnackbar(resources.getString(R.string.freedom_plan_saved))
                         onSaved()
                     } catch (error: Exception) {
                         saving = false
                         snackbar.showSnackbar(
-                            context.getString(
+                            resources.getString(
                                 R.string.freedom_plan_failed,
                                 error.localizedMessage ?: error.javaClass.simpleName
                             )
@@ -1099,6 +1105,7 @@ internal fun FreedomWhatIfScreen(
     data: HomeData,
     onBack: () -> Unit
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     val planner = data.planner
     ScreenColumn {
         DetailHeader(stringResource(R.string.freedom_what_if), onBack)
@@ -1184,7 +1191,7 @@ internal fun FreedomWhatIfScreen(
                 valueRange = 0f..maxOf(planner.planningIncomeCents, 1L).toFloat()
             )
             Text(stringResource(R.string.freedom_return_slider), style = MaterialTheme.typography.titleSmall)
-            Text(String.format(Locale.getDefault(), "%.1f%%", returnRate), style = MaterialTheme.typography.bodyMedium)
+            Text(String.format(locale, "%.1f%%", returnRate), style = MaterialTheme.typography.bodyMedium)
             Slider(
                 value = returnRate,
                 onValueChange = { returnRate = it },
@@ -1203,6 +1210,7 @@ internal fun AlertsScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val planner = data.planner
     val scopeForPermission = scope
@@ -1279,7 +1287,7 @@ internal fun AlertsScreen(
                         onSnooze = {
                             if (!alert.canSnooze) {
                                 scope.launch {
-                                    snackbar.showSnackbar(context.getString(R.string.alerts_snooze_limited))
+                                    snackbar.showSnackbar(resources.getString(R.string.alerts_snooze_limited))
                                 }
                             } else {
                                 scope.launch {
@@ -1296,7 +1304,7 @@ internal fun AlertsScreen(
                                             )
                                         )
                                         onRefresh()
-                                        snackbar.showSnackbar(context.getString(R.string.alerts_snoozed))
+                                        snackbar.showSnackbar(resources.getString(R.string.alerts_snoozed))
                                     } catch (error: Exception) {
                                         Log.e("PesaTraQ", "Could not snooze alert", error)
                                     }
@@ -1385,6 +1393,7 @@ internal fun DocumentHistoryScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<IncomeDocumentEntity?>(null) }
     ScreenColumn {
@@ -1459,10 +1468,10 @@ internal fun DocumentHistoryScreen(
                                 }
                             }
                             onRefresh()
-                            snackbar.showSnackbar(context.getString(R.string.documents_deleted))
+                            snackbar.showSnackbar(resources.getString(R.string.documents_deleted))
                         } catch (error: Exception) {
                             snackbar.showSnackbar(
-                                context.getString(R.string.documents_delete_failed, error.localizedMessage ?: "")
+                                resources.getString(R.string.documents_delete_failed, error.localizedMessage ?: "")
                             )
                         }
                     }
@@ -1481,6 +1490,7 @@ internal fun IncomeImportScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     var fileName by remember { mutableStateOf("") }
     var pastedText by remember { mutableStateOf("") }
@@ -1526,7 +1536,7 @@ internal fun IncomeImportScreen(
                 val document = StatementParser.parse(fileName, text)
                 applyParsed(fileName, text, hash, document)
             } catch (failure: Exception) {
-                error = context.getString(
+                error = resources.getString(
                     R.string.income_import_read_failed,
                     failure.localizedMessage ?: failure.javaClass.simpleName
                 )
@@ -1768,12 +1778,12 @@ internal fun IncomeImportScreen(
                                     }
                                 }
                             }
-                            snackbar.showSnackbar(context.getString(R.string.income_import_saved, count))
+                            snackbar.showSnackbar(resources.getString(R.string.income_import_saved, count))
                             onSaved()
                         } catch (failure: Exception) {
                             busy = false
                             snackbar.showSnackbar(
-                                context.getString(
+                                resources.getString(
                                     R.string.income_import_read_failed,
                                     failure.localizedMessage ?: failure.javaClass.simpleName
                                 )

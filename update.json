@@ -1,17 +1,17 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
-  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.5-universal.apk",
-  "sha256": "f296e8717b5b174666e0168ee68fe70ad56510383013e13bd43469d45d83a5c1",
-  "publishedAt": "2026-12-21",
+  "versionCode": 7,
+  "versionName": "1.6",
+  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.6-universal.apk",
+  "sha256": "c26ba96402490e88d753e0105bda0905c9021f0bf76da9706e01fe58387851b6",
+  "publishedAt": "2026-12-23",
   "notes": [
-    "Tap any wallet card for a drill-down of that wallet's income, expenses and matching transactions, for this month or all time.",
-    "Freedom now tracks Fuliza and other mobile loan balances automatically from your messages, with no manual debt entry needed.",
-    "Loan messages from senders such as M-Shwari, KCB M-PESA, Faulu, Zenka, Okash, Opesa, Finsa, Kash and Pezesha are recognised, manual debts stay alongside automatic ones, and automatic loans are clearly marked in the debt list."
+    "Insights now opens with a Money brief generated on your phone: spending, projected spend, fees, Fuliza, top payees, foreign currency and likely recurring bills at a glance.",
+    "The brief adds a spend-by-month chart and a category ranking, plus Refresh brief and Open transactions actions that work with your existing data.",
+    "Built with the latest Android toolchain and Compose for smoother, more reliable screens. Your data, database and settings carry over unchanged."
   ],
   "notesSw": [
-    "Gusa kadi yoyote ya pochi kuona mapato, matumizi na miamala inayolingana ya pochi hiyo, kwa mwezi huu au muda wote.",
-    "Uhuru hufuatilia Fuliza na mikopo mingine ya simu kiotomatiki kutoka ujumbe wako, bila kuongeza deni mwenyewe.",
-    "Ujumbe wa mikopo kutoka kwa watumaji kama M-Shwari, KCB M-PESA, Faulu, Zenka, Okash, Opesa, Finsa, Kash na Pezesha hutambuliwa, madeni ya mkono hubaki pamoja na ya kiotomatiki, na mikopo ya kiotomatiki huonyeshwa wazi kwenye orodha ya madeni."
+    "Insights sasa huanza na Muhtasari wa pesa unaoundwa kwenye simu yako: matumizi, makadirio, ada, Fuliza, wapokeaji wakuu, sarafu za kigeni na bili zinazojirudia kwa mtazamo mmoja.",
+    "Muhtasari unaongeza chati ya matumizi kwa mwezi na orodha ya kategoria, pamoja na vitendo vya Sasisha muhtasari na Fungua miamala vinavyofanya kazi na data yako iliyopo.",
+    "Imeundwa na zana za kisasa za Android na Compose kwa skrini laini na za kuaminika zaidi. Data yako, hifadhidata na mipangilio hubaki bila kubadilika."
   ]
 }

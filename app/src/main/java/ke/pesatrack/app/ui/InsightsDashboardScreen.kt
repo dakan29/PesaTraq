@@ -1,4 +1,6 @@
 package ke.pesatrack.app.ui
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalConfiguration
 
 import android.content.Context
 import android.util.Log
@@ -80,6 +82,8 @@ import ke.pesatrack.app.domain.insights.HeatCell
 import ke.pesatrack.app.domain.insights.HOME_CURRENCY
 import ke.pesatrack.app.domain.insights.InsightsAggregator
 import ke.pesatrack.app.domain.insights.InsightsDashboard
+import ke.pesatrack.app.ui.insights.openui.InsightBriefRecurring
+import ke.pesatrack.app.ui.insights.openui.InsightsOpenUIBrief
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
@@ -209,7 +213,9 @@ internal fun InsightsDashboardScreen(
     data: HomeData,
     loading: Boolean,
     database: AppDatabase,
-    refreshToken: Int
+    refreshToken: Int,
+    onOpenTransactions: () -> Unit,
+    onRefresh: () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember(context) {
@@ -221,6 +227,9 @@ internal fun InsightsDashboardScreen(
     var filter by remember { mutableStateOf<YearMonth?>(null) }
     var budgetCents by remember { mutableStateOf(0L) }
     var budgetText by remember { mutableStateOf("") }
+    val briefRecurring = remember(data.recurring) {
+        data.recurring.map { InsightBriefRecurring(it.displayName, it.averageAmountCents) }
+    }
 
     LaunchedEffect(refreshToken, loading) {
         if (loading) return@LaunchedEffect
@@ -284,6 +293,20 @@ internal fun InsightsDashboardScreen(
                         budgetCents = 0L
                         budgetText = if (default > 0L) (default / 100L).toString() else ""
                         prefs.edit().remove(KEY_BUDGET_CENTS).apply()
+                    }
+                )
+                InsightsOpenUIBrief(
+                    dashboard = d,
+                    filter = filter,
+                    budgetCents = effectiveBudget,
+                    recurring = briefRecurring,
+                    onOpenTransactions = onOpenTransactions,
+                    onRefresh = onRefresh,
+                    modifier = Modifier.fillMaxWidth(),
+                    onError = { errors ->
+                        if (errors.isNotEmpty()) {
+                            Log.w("PesaTrack", "OpenUI brief error: $errors")
+                        }
                     }
                 )
                 Tiles(d, filter, effectiveBudget)
@@ -677,6 +700,7 @@ private fun tileAccent(index: Int): Color {
 
 @Composable
 private fun Tile(tile: TileData, accent: Color, modifier: Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
     val c = insightColors()
     Card(
         modifier = modifier,
@@ -699,7 +723,7 @@ private fun Tile(tile: TileData, accent: Color, modifier: Modifier) {
                         .background(accent)
                 )
                 Text(
-                    tile.label.uppercase(Locale.getDefault()),
+                    tile.label.uppercase(locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = c.ink2,
                     letterSpacing = 0.6.sp,
@@ -1227,6 +1251,7 @@ private fun SpendByMonthChart(
     selected: YearMonth?,
     onSelect: (YearMonth) -> Unit
 ) {
+    val resources = LocalResources.current
     val c = insightColors()
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
@@ -1274,7 +1299,7 @@ private fun SpendByMonthChart(
                     val foreign = stats.foreignSpend
                     val text = buildString {
                         append(
-                            context.getString(
+                            resources.getString(
                                 R.string.insights_chart_spend_month,
                                 monthShort(month),
                                 formatKesNumber(stats.kesSpend)
@@ -1282,7 +1307,7 @@ private fun SpendByMonthChart(
                         )
                         if (stats.projectedKes > stats.kesSpend) {
                             append(
-                                context.getString(
+                                resources.getString(
                                     R.string.insights_chart_projected,
                                     formatKesNumber(stats.projectedKes)
                                 )
@@ -1290,23 +1315,23 @@ private fun SpendByMonthChart(
                         }
                         if (stats.projectedKes > budgetCents) {
                             append(
-                                context.getString(
+                                resources.getString(
                                     R.string.insights_chart_over_budget,
                                     formatKesNumber(stats.projectedKes - budgetCents)
                                 )
                             )
                         } else {
                             append(
-                                context.getString(
+                                resources.getString(
                                     R.string.insights_chart_under_budget,
                                     formatKesNumber(budgetCents - stats.projectedKes)
                                 )
                             )
                         }
-                        append(context.getString(R.string.insights_chart_payments, stats.payments))
+                        append(resources.getString(R.string.insights_chart_payments, stats.payments))
                         if (foreign.isNotEmpty()) {
                             append(
-                                context.getString(
+                                resources.getString(
                                     R.string.insights_chart_also_paid,
                                     foreignLine(foreign)
                                 )
@@ -1364,7 +1389,7 @@ private fun SpendByMonthChart(
             val topValue = max(projected, spend)
             val shortValue = kShort(topValue)
             val fullLabel = if (projected > spend) {
-                shortValue + " " + context.getString(R.string.insights_chart_proj_suffix)
+                shortValue + " " + resources.getString(R.string.insights_chart_proj_suffix)
             } else {
                 shortValue
             }
@@ -1385,7 +1410,7 @@ private fun SpendByMonthChart(
             )
             val shortMonth = monthShort(month)
             val fullMonthLabel = if (stats.elapsedDays < stats.daysInMonth) {
-                context.getString(
+                resources.getString(
                     R.string.insights_month_to,
                     shortMonth,
                     stats.elapsedDays
@@ -1415,7 +1440,7 @@ private fun SpendByMonthChart(
         )
         drawChartLabel(
             measurer,
-            context.getString(R.string.insights_budget_line, formatKesNumber(budgetCents)),
+            resources.getString(R.string.insights_budget_line, formatKesNumber(budgetCents)),
             left,
             (10.dp * chartScale).toPx(),
             c.ink,
@@ -1428,6 +1453,7 @@ private fun SpendByMonthChart(
 
 @Composable
 private fun FulizaChart(dashboard: InsightsDashboard, selected: YearMonth?) {
+    val resources = LocalResources.current
     val c = insightColors()
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
@@ -1468,7 +1494,7 @@ private fun FulizaChart(dashboard: InsightsDashboard, selected: YearMonth?) {
                     val index = ((offset.x - leftPx) / slot).toInt().coerceIn(0, months.lastIndex)
                     val month = months[index]
                     val stats = dashboard.stats[month] ?: return@detectTapGestures
-                    caption = context.getString(
+                    caption = resources.getString(
                         R.string.insights_chart_fuliza_detail,
                         monthShort(month),
                         formatKesNumber(stats.fulizaKes),
@@ -1519,9 +1545,9 @@ private fun FulizaChart(dashboard: InsightsDashboard, selected: YearMonth?) {
             )
             val share = (stats.fulizaShare * 100.0).roundToInt()
             val subLabel = if (narrow) {
-                context.getString(R.string.insights_chart_share_only, share)
+                resources.getString(R.string.insights_chart_share_only, share)
             } else {
-                context.getString(R.string.insights_chart_draws_share, stats.fulizaCount, share)
+                resources.getString(R.string.insights_chart_draws_share, stats.fulizaCount, share)
             }
             drawChartLabel(
                 measurer, subLabel, centerX, y(value) - (9.dp * chartScale).toPx(), c.ink2,
@@ -1529,7 +1555,7 @@ private fun FulizaChart(dashboard: InsightsDashboard, selected: YearMonth?) {
             )
             val shortMonth = monthShort(month)
             val fullMonthLabel = if (stats.elapsedDays < stats.daysInMonth) {
-                context.getString(
+                resources.getString(
                     R.string.insights_month_to,
                     shortMonth,
                     stats.elapsedDays
@@ -1560,6 +1586,7 @@ private fun BurnDownChart(
     month: YearMonth,
     budgetCents: Long
 ) {
+    val resources = LocalResources.current
     val c = insightColors()
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
@@ -1609,19 +1636,19 @@ private fun BurnDownChart(
                     caption = if (day <= elapsed) {
                         val spent = cumulative[day - 1]
                         val difference = spent - pace
-                        context.getString(
+                        resources.getString(
                             R.string.insights_chart_burndown_detail,
                             monthShort(month),
                             day,
                             formatKesNumber((spent * 100.0).roundToLong()),
                             formatKesNumber((pace * 100.0).roundToLong()),
                             if (difference >= 0.0) {
-                                context.getString(
+                                resources.getString(
                                     R.string.insights_chart_ahead,
                                     formatKesNumber((difference * 100.0).roundToLong())
                                 )
                             } else {
-                                context.getString(
+                                resources.getString(
                                     R.string.insights_chart_behind,
                                     formatKesNumber((-difference * 100.0).roundToLong())
                                 )
@@ -1629,7 +1656,7 @@ private fun BurnDownChart(
                         )
                     } else {
                         val projected = total / elapsed * day
-                        context.getString(
+                        resources.getString(
                             R.string.insights_chart_burndown_projected,
                             monthShort(month),
                             day,
@@ -1701,12 +1728,12 @@ private fun BurnDownChart(
         drawChartLabel(
             measurer,
             if (elapsed < days) {
-                context.getString(
+                resources.getString(
                     R.string.insights_projected,
                     formatKesNumber((projectedEnd * 100.0).roundToLong())
                 )
             } else {
-                context.getString(
+                resources.getString(
                     R.string.insights_total,
                     formatKesNumber((total * 100.0).roundToLong())
                 )
@@ -2256,6 +2283,8 @@ private fun heatSummary(dashboard: InsightsDashboard, filter: YearMonth?): Strin
 
 @Composable
 private fun HeatmapChart(dashboard: InsightsDashboard, filter: YearMonth?) {
+    val resources = LocalResources.current
+    val locale = LocalConfiguration.current.locales[0]
     val c = insightColors()
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
@@ -2278,7 +2307,7 @@ private fun HeatmapChart(dashboard: InsightsDashboard, filter: YearMonth?) {
     }
     val maxCount = max(1, grid.maxOf { row -> row.maxOf { it.count } })
     val dayNames = (1..7).map {
-        java.time.DayOfWeek.of(it).getDisplayName(JavaTextStyle.SHORT, Locale.getDefault())
+        java.time.DayOfWeek.of(it).getDisplayName(JavaTextStyle.SHORT, locale)
     }
     val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
     val chartScale = fontScale.coerceAtMost(CHART_MAX_SCALE)
@@ -2304,7 +2333,7 @@ private fun HeatmapChart(dashboard: InsightsDashboard, filter: YearMonth?) {
                     val hour = ((offset.x - leftPx) / cellWidth).toInt().coerceIn(0, 23)
                     val day = ((offset.y - top) / cellHeight).toInt().coerceIn(0, 6)
                     val cell = grid[day][hour]
-                    val base = context.getString(
+                    val base = resources.getString(
                         R.string.insights_chart_heat_detail,
                         dayNames[day],
                         formatHour(hour),
@@ -2312,7 +2341,7 @@ private fun HeatmapChart(dashboard: InsightsDashboard, filter: YearMonth?) {
                         formatKesNumber(cell.kesCents)
                     )
                     caption = if (cell.foreignCount > 0) {
-                        base + " " + context.getString(R.string.insights_chart_heat_foreign, cell.foreignCount)
+                        base + " " + resources.getString(R.string.insights_chart_heat_foreign, cell.foreignCount)
                     } else {
                         base
                     }

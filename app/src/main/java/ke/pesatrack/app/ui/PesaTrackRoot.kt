@@ -1,4 +1,5 @@
 package ke.pesatrack.app.ui
+import androidx.compose.ui.platform.LocalResources
 
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -187,6 +188,7 @@ fun PesaTrackRoot(
     themeState: ThemeState,
     darkTheme: Boolean
 ) {
+    val resources = LocalResources.current
     val navController = rememberNavController()
     val tabs = listOf(
         Tab("home", R.string.tab_home, R.drawable.ic_home),
@@ -261,7 +263,7 @@ fun PesaTrackRoot(
             }
         } catch (error: Exception) {
             Log.e("PesaTrack", "Failed to load dashboard data", error)
-            snackbar.showSnackbar(context.getString(R.string.load_data_failed))
+            snackbar.showSnackbar(resources.getString(R.string.load_data_failed))
         } finally {
             loading = false
         }
@@ -293,12 +295,12 @@ fun PesaTrackRoot(
                 } catch (error: Exception) {
                     Log.e("PesaTrack", "Could not check money alerts", error)
                 }
-                snackbar.showSnackbar(context.getString(R.string.import_complete, summary.processed, summary.total))
+                snackbar.showSnackbar(resources.getString(R.string.import_complete, summary.processed, summary.total))
             } catch (error: SecurityException) {
-                snackbar.showSnackbar(context.getString(R.string.import_permission_error))
+                snackbar.showSnackbar(resources.getString(R.string.import_permission_error))
             } catch (error: Exception) {
                 Log.e("PesaTrack", "SMS import failed", error)
-                snackbar.showSnackbar(context.getString(R.string.import_failed, error.localizedMessage ?: error.javaClass.simpleName))
+                snackbar.showSnackbar(resources.getString(R.string.import_failed, error.localizedMessage ?: error.javaClass.simpleName))
             } finally {
                 importing = false
             }
@@ -309,7 +311,7 @@ fun PesaTrackRoot(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
         if (granted[Manifest.permission.READ_SMS] == true) importMessages()
-        else scope.launch { snackbar.showSnackbar(context.getString(R.string.import_permission_error)) }
+        else scope.launch { snackbar.showSnackbar(resources.getString(R.string.import_permission_error)) }
     }
 
     fun requestSmsImport() {
@@ -482,7 +484,14 @@ fun PesaTrackRoot(
                 BudgetsScreen(data, loading, database, snackbar) { refreshToken++ }
             }
             composable("insights") {
-                InsightsDashboardScreen(data, loading, database, refreshToken)
+                InsightsDashboardScreen(
+                    data = data,
+                    loading = loading,
+                    database = database,
+                    refreshToken = refreshToken,
+                    onOpenTransactions = { navController.navigate("transactions") },
+                    onRefresh = { refreshToken++ }
+                )
             }
             composable("settings") {
                 SettingsScreen(
@@ -1230,6 +1239,7 @@ private fun TransactionsScreen(
     scope: kotlinx.coroutines.CoroutineScope,
     onChanged: () -> Unit
 ) {
+    val resources = LocalResources.current
     var selected by remember { mutableStateOf<TransactionEntity?>(null) }
     var pendingCategoryChange by remember {
         mutableStateOf<Pair<TransactionEntity, CategoryEntity>?>(null)
@@ -1370,7 +1380,7 @@ private fun TransactionsScreen(
                         val categoryName = if (isSwahili()) category?.nameSw else category?.name
                         val name = description.ifBlank {
                             categoryName.orEmpty().ifBlank {
-                                context.getString(R.string.manual_expense_default_name)
+                                resources.getString(R.string.manual_expense_default_name)
                             }
                         }
                         database.transactionDao().insert(
@@ -1394,11 +1404,11 @@ private fun TransactionsScreen(
                         )
                         showAddExpense = false
                         onChanged()
-                        snackbar.showSnackbar(context.getString(R.string.manual_expense_saved))
+                        snackbar.showSnackbar(resources.getString(R.string.manual_expense_saved))
                     } catch (error: Exception) {
                         Log.e("PesaTrack", "Could not add manual expense", error)
                         snackbar.showSnackbar(
-                            error.localizedMessage ?: context.getString(R.string.manual_expense_failed)
+                            error.localizedMessage ?: resources.getString(R.string.manual_expense_failed)
                         )
                     }
                 }
@@ -1957,6 +1967,7 @@ private fun SettingsScreen(
     onRefresh: () -> Unit,
     onCheckUpdates: () -> Unit
 ) {
+    val resources = LocalResources.current
     var showBackupDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
@@ -2027,14 +2038,14 @@ private fun SettingsScreen(
                     }
                     android.widget.Toast.makeText(
                         context,
-                        context.getString(R.string.export_complete, exported),
+                        resources.getString(R.string.export_complete, exported),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 } catch (error: Exception) {
                     Log.e("PesaTrack", "Transaction CSV export failed", error)
                     android.widget.Toast.makeText(
                         context,
-                        context.getString(R.string.export_failed, error.localizedMessage ?: error.javaClass.simpleName),
+                        resources.getString(R.string.export_failed, error.localizedMessage ?: error.javaClass.simpleName),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
@@ -2074,7 +2085,7 @@ private fun SettingsScreen(
             }
             android.widget.Toast.makeText(
                 context,
-                context.getString(R.string.backup_complete, backedUp),
+                resources.getString(R.string.backup_complete, backedUp),
                 android.widget.Toast.LENGTH_LONG
             ).show()
         } catch (error: Exception) {
@@ -2082,7 +2093,7 @@ private fun SettingsScreen(
             Log.e("PesaTrack", "Encrypted transaction backup failed", error)
             android.widget.Toast.makeText(
                 context,
-                context.getString(R.string.backup_failed, error.localizedMessage ?: error.javaClass.simpleName),
+                resources.getString(R.string.backup_failed, error.localizedMessage ?: error.javaClass.simpleName),
                 android.widget.Toast.LENGTH_LONG
             ).show()
         } finally {
@@ -2246,7 +2257,7 @@ private fun SettingsScreen(
                         onRefresh()
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.restore_complete, inserted),
+                            resources.getString(R.string.restore_complete, inserted),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     } catch (error: Exception) {
@@ -2254,7 +2265,7 @@ private fun SettingsScreen(
                         Log.e("PesaTrack", "Encrypted transaction backup restore failed", error)
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.backup_failed, error.localizedMessage ?: error.javaClass.simpleName),
+                            resources.getString(R.string.backup_failed, error.localizedMessage ?: error.javaClass.simpleName),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     } finally {
@@ -2282,6 +2293,7 @@ private fun FeedbackDialog(
     senderAllowlist: SenderAllowlist,
     onDismiss: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     var isBugReport by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -2357,7 +2369,7 @@ private fun FeedbackDialog(
                     } else {
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.feedback_no_email_app),
+                            resources.getString(R.string.feedback_no_email_app),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }

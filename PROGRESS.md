@@ -18,4 +18,6 @@
 
 - [x] M15 Wallet drills and automatic mobile loans — tapping any wallet card opens a period-filtered drill-down of that wallet’s income, expenses and matching transactions. Freedom automatically includes Fuliza and other mobile-loan balances from imported messages alongside manual debts, with automatic entries marked read-only and manual debts taking precedence by name.
 
-Current validation: all 118 `testDebugUnitTest` cases pass; debug and release builds succeed. Release APK 1.5 (`versionCode` 6) is signed with v2/v3 schemes, non-debuggable, and keeps `INTERNET`/`REQUEST_INSTALL_PACKAGES` for update checks and approved APK installs.
+- [x] M16 Offline OpenUI money brief — Insights opens with an OpenUI-rendered brief generated on device from the dashboard: summary cards, spend-by-month chart, category ranking, fee and Fuliza breakdowns, top payees, foreign currency and recurring bills, plus refresh and open-transactions actions. The toolchain moved to Gradle 9.8.2, AGP 9.5.3, Compose BOM 2026.09.00, compileSdk 37 and OpenUI 1.3.1.
+
+Current validation: all 124 `testDebugUnitTest` cases pass; `lintDebug` passes; debug and release builds succeed. Release APK 1.6 (`versionCode` 7) is signed with v2/v3 schemes, non-debuggable, and keeps `INTERNET`/`REQUEST_INSTALL_PACKAGES` for update checks and approved APK installs.
