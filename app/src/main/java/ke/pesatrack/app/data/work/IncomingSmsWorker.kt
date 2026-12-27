@@ -41,6 +41,11 @@ class IncomingSmsWorker(
             } catch (error: Exception) {
                 android.util.Log.e("PesaTraQ.IncomingSmsWorker", "Could not check budget notifications", error)
             }
+            try {
+                dependencies.widgetUpdater().updateAll()
+            } catch (error: Exception) {
+                android.util.Log.e("PesaTraQ.IncomingSmsWorker", "Could not refresh home-screen widget", error)
+            }
             Result.success()
         } catch (_: SecurityException) {
             Result.failure(workDataOf(KEY_ERROR to "sms_permission_denied"))

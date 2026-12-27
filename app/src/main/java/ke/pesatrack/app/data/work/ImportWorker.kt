@@ -29,6 +29,11 @@ class ImportWorker(
             if (latestMessageDate != null) {
                 dependencies.importState().saveLastImportedSmsDate(latestMessageDate)
             }
+            try {
+                dependencies.widgetUpdater().updateAll()
+            } catch (error: Exception) {
+                android.util.Log.e("PesaTraQ.ImportWorker", "Could not refresh home-screen widget", error)
+            }
             Result.success(
                 workDataOf(
                     KEY_PROCESSED to summary.processed,

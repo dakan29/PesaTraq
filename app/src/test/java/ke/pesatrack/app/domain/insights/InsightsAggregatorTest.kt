@@ -310,6 +310,33 @@ class InsightsAggregatorTest {
     }
 
     @Test
+    fun topSpendingSlicesFollowMonthFilterAndRollUpTheRemainder() {
+        val manyCategories = (1L..7L).map { id ->
+            category(id, "Cat $id", "Kategoria $id", "#11223$id")
+        }
+        val rows = keepsFirstFiveDays(1, 2026, 9, 500_000L) + listOf(
+            tx(20, TxType.SENT, 400_000L, at(2026, 9, 6), categoryId = 2L),
+            tx(21, TxType.SENT, 300_000L, at(2026, 9, 7), categoryId = 3L),
+            tx(22, TxType.SENT, 200_000L, at(2026, 9, 8), categoryId = 4L),
+            tx(23, TxType.SENT, 100_000L, at(2026, 9, 9), categoryId = 5L),
+            tx(24, TxType.SENT, 50_000L, at(2026, 9, 10), categoryId = 6L),
+            tx(25, TxType.SENT, 25_000L, at(2026, 9, 11), categoryId = 7L),
+            tx(30, TxType.SENT, 50_000L, at(2026, 10, 1), categoryId = 7L)
+        )
+        val dash = InsightsAggregator.build(rows, manyCategories)
+
+        val september = dash.spendSlicesFor(listOf(YearMonth.of(2026, 9)))
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, null), september.map { it.categoryId })
+        assertEquals(500_000L, september.first().kesCents)
+        assertEquals(75_000L, september.last().kesCents)
+
+        val october = dash.spendSlicesFor(listOf(YearMonth.of(2026, 10)))
+        assertEquals(1, october.size)
+        assertEquals(7L, october.single().categoryId)
+        assertEquals(50_000L, october.single().kesCents)
+    }
+
+    @Test
     fun formatHelpersUseWholeShillingsAndTwoDecimalForeign() {
         assertEquals("103,000", formatKesNumber(10_300_000L))
         assertEquals("103,000 KES", formatKes(10_300_000L))

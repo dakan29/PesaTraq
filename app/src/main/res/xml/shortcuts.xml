@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_import"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="import_sms"
+        android:shortcutLongLabel="@string/shortcut_import_long"
+        android:shortcutShortLabel="@string/shortcut_import_short">
+        <intent
+            android:action="ke.pesatrack.app.action.IMPORT_SMS"
+            android:targetClass="ke.pesatrack.app.MainActivity"
+            android:targetPackage="ke.pesatrack.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add_expense"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="add_expense"
+        android:shortcutLongLabel="@string/shortcut_add_expense_long"
+        android:shortcutShortLabel="@string/shortcut_add_expense_short">
+        <intent
+            android:action="ke.pesatrack.app.action.ADD_EXPENSE"
+            android:targetClass="ke.pesatrack.app.MainActivity"
+            android:targetPackage="ke.pesatrack.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_insights"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="open_insights"
+        android:shortcutLongLabel="@string/shortcut_insights_long"
+        android:shortcutShortLabel="@string/shortcut_insights_short">
+        <intent
+            android:action="ke.pesatrack.app.action.OPEN_INSIGHTS"
+            android:targetClass="ke.pesatrack.app.MainActivity"
+            android:targetPackage="ke.pesatrack.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_freedom"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="open_freedom"
+        android:shortcutLongLabel="@string/shortcut_freedom_long"
+        android:shortcutShortLabel="@string/shortcut_freedom_short">
+        <intent
+            android:action="ke.pesatrack.app.action.OPEN_FREEDOM"
+            android:targetClass="ke.pesatrack.app.MainActivity"
+            android:targetPackage="ke.pesatrack.app" />
+    </shortcut>
+</shortcuts>

@@ -37,6 +37,8 @@ import com.openui.annotations.OpenUIComponent
 import com.openui.compose.OpenUIChildren
 import ke.pesatrack.app.R
 import ke.pesatrack.app.ui.formatKes
+import ke.pesatrack.app.ui.insights.SpendPieCanvas
+import ke.pesatrack.app.ui.insights.SpendPieSlice
 
 /** The root of the offline money brief. Its children stack as scrollable cards and sections. */
 @OpenUIComponent
@@ -212,6 +214,81 @@ fun InsightChart(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(text = item.name, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        if (caption.isNotBlank()) {
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** A top-spending pie chart card. Slices are ranked by KES cents and sum to total KES spend. */
+@OpenUIComponent
+@Composable
+fun InsightPieChart(
+    title: String,
+    slices: List<InsightSlice>,
+    modifier: Modifier = Modifier,
+    caption: String = "",
+) {
+    InsightCard(modifier = modifier, title = title) {
+        val total = slices.sumOf { it.valueCents.coerceAtLeast(0L) }
+        if (slices.isEmpty() || total <= 0L) {
+            Text(
+                text = stringResource(R.string.insights_brief_no_data),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@InsightCard
+        }
+        val description = slices.joinToString("; ") { slice ->
+            "${slice.name}: ${formatKes(slice.valueCents)} (${slice.percent}%)"
+        }
+        val visualSlices = slices.map { slice ->
+            SpendPieSlice(
+                label = slice.name,
+                valueCents = slice.valueCents,
+                color = insightCategoryColor(slice.colorHex),
+            )
+        }
+        SpendPieCanvas(
+            slices = visualSlices,
+            selectedIndex = null,
+            onSelect = null,
+            separatorColor = MaterialTheme.colorScheme.surface,
+            description = description,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            slices.forEachIndexed { index, slice ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .background(visualSlices[index].color, CircleShape),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = slice.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "${formatKes(slice.valueCents)} · ${slice.percent}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

@@ -8,6 +8,7 @@ import ke.pesatrack.app.domain.insights.InsightsDashboard
 import ke.pesatrack.app.ui.formatCount
 import ke.pesatrack.app.ui.formatForeign
 import ke.pesatrack.app.ui.formatKes
+import kotlin.math.roundToInt
 
 /**
  * Builds the OpenUI Lang program for the Insights brief from local analytics data.
@@ -18,7 +19,7 @@ import ke.pesatrack.app.ui.formatKes
  */
 object InsightsProgramBuilder {
     private const val MAX_CATEGORIES = 4
-    private const val MAX_CHART_MONTHS = 6
+    private const val MAX_PIE_SLICES = 5
     private const val MAX_ROWS = 3
 
     @Suppress("LongParameterList")
@@ -68,31 +69,6 @@ object InsightsProgramBuilder {
             }
             val name = draft.name("facts")
             draft.line("$name = InsightFacts(${draft.string(title)}, [${factNames.joinToString(", ")}])")
-            return name
-        }
-
-        fun addChart(
-            title: String,
-            labelsList: List<String>,
-            series: List<Pair<String, List<Long>>>,
-            caption: String = "",
-        ): String? {
-            if (labelsList.isEmpty() || series.isEmpty()) return null
-            val seriesNames = series.map { (seriesName, values) ->
-                val name = draft.name("series")
-                val valuesList = values.joinToString(", ") { value -> value.toString() }
-                draft.line(
-                    "$name = InsightSeries(${draft.string(seriesName)}, [${valuesList}])",
-                )
-                name
-            }
-            val name = draft.name("chart")
-            val labelsArg = labelsList.joinToString(", ") { draft.string(it) }
-            val captionArg = if (caption.isNotEmpty()) ", ${draft.string(caption)}" else ""
-            draft.line(
-                "$name = InsightChart(${draft.string(title)}, [$labelsArg], " +
-                    "[${seriesNames.joinToString(", ")}]$captionArg)",
-            )
             return name
         }
 
@@ -197,14 +173,32 @@ object InsightsProgramBuilder {
             }
             addFacts(labels.glanceTitle, glanceRows)?.let { rootChildren += it }
 
-            val chartMonths = dashboard.months.takeLast(MAX_CHART_MONTHS)
-            addChart(
-                title = labels.spendByMonth,
-                labelsList = chartMonths.map { monthShort(it) },
-                series = listOf(
-                    labels.spentSeries to chartMonths.map { dashboard.stats[it]?.kesSpend ?: 0L },
-                ),
-            )?.let { rootChildren += it }
+            val swahili = locale.language == "sw"
+            val pieSlices = dashboard.spendSlicesFor(activeMonths, MAX_PIE_SLICES)
+            val pieTotal = pieSlices.sumOf { it.kesCents }
+            if (pieSlices.isNotEmpty() && pieTotal > 0L) {
+                val sliceNames = pieSlices.map { slice ->
+                    val sliceName = slice.categoryId?.let { id ->
+                        dashboard.categoryName(id, swahili)
+                    } ?: labels.otherCategories
+                    val percent = ((slice.kesCents * 100.0) / pieTotal).roundToInt()
+                    val sliceNameId = draft.name("slice")
+                    draft.line(
+                        "$sliceNameId = InsightSlice(" +
+                            "${draft.string(sliceName)}, ${slice.kesCents}, $percent, " +
+                            "${draft.string(slice.colorHex)})",
+                    )
+                    sliceNameId
+                }
+                val pie = draft.name("pie")
+                draft.line(
+                    "$pie = InsightPieChart(" +
+                        "${draft.string(labels.topSpending)}, " +
+                        "[${sliceNames.joinToString(", ")}], " +
+                        "${draft.string(labels.topSpendingCaption)})",
+                )
+                rootChildren += pie
+            }
 
             val latestMonth = dashboard.months.lastOrNull()
             val priorMonths = if (filtered && filter == latestMonth) {
@@ -212,7 +206,6 @@ object InsightsProgramBuilder {
             } else {
                 emptyList()
             }
-            val swahili = locale.language == "sw"
             val categories = dashboard.categoryTotals.mapNotNull { (categoryId, byMonth) ->
                 val current = activeMonths.sumOf { byMonth[it]?.get(HOME_CURRENCY) ?: 0L }
                 if (current <= 0L) return@mapNotNull null

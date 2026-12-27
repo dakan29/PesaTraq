@@ -35,6 +35,11 @@ class ReconcileWorker(
             if (latestMessageDate != null) {
                 dependencies.importState().saveLastImportedSmsDate(latestMessageDate)
             }
+            try {
+                dependencies.widgetUpdater().updateAll()
+            } catch (error: Exception) {
+                android.util.Log.e("PesaTraQ.ReconcileWorker", "Could not refresh home-screen widget", error)
+            }
             Result.success(workDataOf(ImportWorker.KEY_PROCESSED to summary.processed))
         } catch (_: SecurityException) {
             Result.failure(workDataOf(ImportWorker.KEY_ERROR to ImportWorker.ERROR_SMS_PERMISSION_DENIED))

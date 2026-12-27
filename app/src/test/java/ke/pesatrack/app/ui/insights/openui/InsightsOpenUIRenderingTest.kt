@@ -61,6 +61,7 @@ class InsightsOpenUIRenderingTest {
         composeRule.onNodeWithText("Money brief").assertIsDisplayed()
         composeRule.onNodeWithText("Spent this period").assertIsDisplayed()
         composeRule.onNodeWithText("22,500 KES").assertIsDisplayed()
+        composeRule.onNodeWithText("Top 5 spending").performScrollTo().assertIsDisplayed()
         assertTrue("Unexpected OpenUI errors: ${errorReports.lastOrNull()}", errorReports.all { it.isEmpty() })
 
         composeRule.onNodeWithText("Refresh brief").performScrollTo().performClick()

@@ -1,6 +1,5 @@
 package ke.pesatrack.app.data.sms
 
-import java.security.MessageDigest
 import javax.inject.Inject
 import ke.pesatrack.app.data.db.AppDatabase
 import ke.pesatrack.app.data.db.TransactionEntity
@@ -32,7 +31,7 @@ class RoomSmsMessageStore @Inject constructor(
                 val transaction = result.transaction
                 val categoryId = transaction.suggestedCategoryId
                     ?: matchingCategory(transaction.counterparty, database.merchantRuleDao().all())
-                    ?: defaultCategory(transaction.type)
+                    ?: defaultCategoryFor(transaction.type)
                 val transactionDao = database.transactionDao()
                 // A message may be re-imported after parser improvements. Never store the
                 // same SMS twice, but refresh its category when the parser now knows better.
@@ -96,38 +95,18 @@ class RoomSmsMessageStore @Inject constructor(
                         feeCents = transaction.feeCents,
                         balanceCents = transaction.balanceCents,
                         counterparty = transaction.counterparty,
-                        counterpartyKey = normalizeCounterparty(transaction.counterparty),
+                        counterpartyKey = normalizeCounterpartyKey(transaction.counterparty),
                         reference = transaction.reference,
                         categoryId = categoryId,
                         timestamp = transaction.timestamp,
                         smsId = message.id,
                         rawBody = message.body,
-                        dedupeKey = dedupeKey(transaction),
+                        dedupeKey = transactionDedupeKey(transaction),
                         createdAt = System.currentTimeMillis()
                     )
                 )
             }
         }
-    }
-
-    private fun dedupeKey(transaction: ke.pesatrack.app.data.parser.ParsedTx): String {
-        // Only mobile-money confirmation codes are globally unique. Bank references are often
-        // reused (for example a standing "RENT" reference), so dedupe those by content instead.
-        transaction.code
-            ?.takeIf { transaction.source in codeDedupeSources }
-            ?.let { return "${transaction.source}|${transaction.type.name}|$it" }
-        val material = listOf(
-            transaction.source.name,
-            transaction.type.name,
-            transaction.currency,
-            transaction.amountCents.toString(),
-            (transaction.timestamp / MINUTE_MILLIS).toString(),
-            normalizeCounterparty(transaction.counterparty)
-        ).joinToString("|")
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(material.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte) }
-        return "${transaction.source}|$digest"
     }
 
     private suspend fun hideSupersededAutoEntry(message: FinancialSms) {
@@ -146,29 +125,9 @@ class RoomSmsMessageStore @Inject constructor(
         return compact.contains("KPLC") || compact.contains("KENYAPOWER")
     }
 
-    private fun defaultCategory(type: TxType): Long = when (type) {
-        TxType.RECEIVED -> 21
-        TxType.REVERSAL -> 23
-        TxType.BANK_CREDIT -> 24
-        TxType.AIRTIME -> 7
-        TxType.WITHDRAWAL -> 16
-        TxType.SENT -> 15
-        TxType.PAYBILL, TxType.TILL, TxType.BANK_DEBIT -> 18
-        TxType.FULIZA_DRAW, TxType.LOAN_DRAW -> 27
-        else -> 25
-    }
-
-    private fun normalizeCounterparty(value: String): String =
-        value.trim().uppercase().replace(Regex("\\s+"), " ")
-
     private companion object {
-        const val MINUTE_MILLIS = 60_000L
         const val DAY_MILLIS = 86_400_000L
-        const val UTILITY_MATCH_WINDOW_MILLIS = 10 * MINUTE_MILLIS
+        const val UTILITY_MATCH_WINDOW_MILLIS = 10 * 60_000L
         val fulizaTypes = setOf(TxType.FULIZA_DRAW, TxType.FULIZA_REPAY)
-        val codeDedupeSources = setOf(
-            ke.pesatrack.app.domain.TxSource.MPESA,
-            ke.pesatrack.app.domain.TxSource.AIRTEL
-        )
     }
 }

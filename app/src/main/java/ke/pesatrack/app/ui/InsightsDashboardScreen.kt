@@ -32,6 +32,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -66,6 +67,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -80,8 +82,11 @@ import ke.pesatrack.app.R
 import ke.pesatrack.app.data.db.AppDatabase
 import ke.pesatrack.app.domain.insights.HeatCell
 import ke.pesatrack.app.domain.insights.HOME_CURRENCY
+import ke.pesatrack.app.domain.insights.INSIGHTS_ZONE
 import ke.pesatrack.app.domain.insights.InsightsAggregator
 import ke.pesatrack.app.domain.insights.InsightsDashboard
+import ke.pesatrack.app.ui.insights.SpendPieCanvas
+import ke.pesatrack.app.ui.insights.SpendPieSlice
 import ke.pesatrack.app.ui.insights.openui.InsightBriefRecurring
 import ke.pesatrack.app.ui.insights.openui.InsightsOpenUIBrief
 import java.math.BigDecimal
@@ -103,6 +108,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private const val INSIGHTS_PREFS = "insights_dashboard"
@@ -314,8 +320,7 @@ internal fun InsightsDashboardScreen(
                 DashboardPanels(
                     dashboard = d,
                     filter = filter,
-                    budgetCents = effectiveBudget,
-                    onFilter = { filter = if (filter == it) null else it }
+                    budgetCents = effectiveBudget
                 )
             }
         }
@@ -341,19 +346,85 @@ private fun InsightsHeader(dashboard: InsightsDashboard?, loading: Boolean) {
     } else {
         stringResource(R.string.insights_loading)
     }
+    val locale = LocalConfiguration.current.locales[0]
+    val clockFormatter = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
+    val fullFormatter = remember(locale) {
+        DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy, HH:mm", locale)
+    }
+    val deviceFormatter = remember(locale) {
+        DateTimeFormatter.ofPattern("EEE, d MMM, HH:mm", locale)
+    }
+    var nairobiNow by remember { mutableStateOf(ZonedDateTime.now(INSIGHTS_ZONE)) }
+    var showNairobiInfo by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val current = ZonedDateTime.now(INSIGHTS_ZONE)
+            nairobiNow = current
+            val millisToNextMinute =
+                60_000L - current.second * 1_000L - current.nano / 1_000_000L + 200L
+            delay(millisToNextMinute.coerceAtLeast(1_000L))
+        }
+    }
     val badge: @Composable () -> Unit = {
         Surface(
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.insights_nairobi_open)
+                ) { showNairobiInfo = true },
             shape = CircleShape,
             color = scheme.surface.copy(alpha = 0.72f),
             border = BorderStroke(1.dp, c.line)
         ) {
-            Text(
-                stringResource(R.string.insights_nairobi_time),
+            Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = c.ink2
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                ClockGlyph(color = c.ink2, modifier = Modifier.size(12.dp))
+                Text(
+                    stringResource(
+                        R.string.insights_nairobi_clock,
+                        nairobiNow.format(clockFormatter)
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.ink2
+                )
+            }
         }
+    }
+    if (showNairobiInfo) {
+        val deviceNow = ZonedDateTime.now()
+        AlertDialog(
+            onDismissRequest = { showNairobiInfo = false },
+            title = { Text(stringResource(R.string.insights_nairobi_time)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(
+                            R.string.insights_nairobi_dialog_now,
+                            nairobiNow.format(fullFormatter)
+                        )
+                    )
+                    Text(stringResource(R.string.insights_nairobi_dialog_body))
+                    if (deviceNow.zone.id != INSIGHTS_ZONE.id) {
+                        Text(
+                            stringResource(
+                                R.string.insights_nairobi_dialog_device,
+                                deviceNow.format(deviceFormatter),
+                                deviceNow.zone.id
+                            )
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNairobiInfo = false }) {
+                    Text(stringResource(R.string.close))
+                }
+            }
+        )
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1025,8 +1096,7 @@ private fun DecisionCard(card: DecisionUi, modifier: Modifier) {
 private fun DashboardPanels(
     dashboard: InsightsDashboard,
     filter: YearMonth?,
-    budgetCents: Long,
-    onFilter: (YearMonth) -> Unit
+    budgetCents: Long
 ) {
     val c = insightColors()
     val selectedMonth = filter ?: dashboard.months.last()
@@ -1040,14 +1110,12 @@ private fun DashboardPanels(
                 wide = wide,
                 first = {
                     InsightPanel(
-                        title = stringResource(R.string.insights_panel_spend_title),
-                        caption = stringResource(R.string.insights_panel_spend_caption)
+                        title = stringResource(R.string.insights_panel_pie_title),
+                        caption = stringResource(R.string.insights_panel_pie_caption)
                     ) {
-                        SpendByMonthChart(
+                        TopSpendingPieChart(
                             dashboard = dashboard,
-                            budgetCents = budgetCents,
-                            selected = filter,
-                            onSelect = onFilter
+                            filter = filter
                         )
                     }
                 },
@@ -1205,6 +1273,30 @@ private fun InsightPanel(
 }
 
 @Composable
+private fun ClockGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stroke = 1.5.dp.toPx()
+        val radius = size.minDimension / 2f - stroke / 2f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(color = color, radius = radius, style = Stroke(width = stroke))
+        drawLine(
+            color = color,
+            start = center,
+            end = Offset(center.x, center.y - radius * 0.55f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = color,
+            start = center,
+            end = Offset(center.x + radius * 0.42f, center.y),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
 private fun ChartCaption(text: String) {
     val c = insightColors()
     Text(
@@ -1245,210 +1337,111 @@ private fun DrawScope.drawChartLabel(
 }
 
 @Composable
-private fun SpendByMonthChart(
+private fun TopSpendingPieChart(
     dashboard: InsightsDashboard,
-    budgetCents: Long,
-    selected: YearMonth?,
-    onSelect: (YearMonth) -> Unit
+    filter: YearMonth?
 ) {
-    val resources = LocalResources.current
     val c = insightColors()
-    val context = LocalContext.current
-    val measurer = rememberTextMeasurer()
-    var caption by remember { mutableStateOf("") }
-    val months = dashboard.months
-    if (months.isEmpty()) {
-        ChartCaption("")
+    val resources = LocalResources.current
+    val swahili = isSwahili()
+    val months = if (filter == null) dashboard.months else listOf(filter)
+    val slices = remember(dashboard, filter) { dashboard.spendSlicesFor(months) }
+    val total = slices.sumOf { it.kesCents }
+    if (slices.isEmpty() || total <= 0L) {
+        ChartCaption(stringResource(R.string.insights_pie_empty))
         return
     }
-    val budget = budgetCents / 100.0
-    val maxProjected = months.maxOf { (dashboard.stats[it]?.projectedKes ?: 0L) / 100.0 }
-    val maxValue = niceMax(max(budget, maxProjected) * 1.08)
-    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
-    val chartScale = fontScale.coerceAtMost(CHART_MAX_SCALE)
-    fun chartSp(base: Float): Float = base * chartScale / fontScale
-    val density = LocalDensity.current
-    val axisStyle = TextStyle(fontSize = chartSp(10.5f).sp)
-    val monthStyle = TextStyle(fontSize = chartSp(10.5f).sp)
-    val valueStyle = TextStyle(
-        fontSize = chartSp(10.5f).sp,
-        fontWeight = FontWeight.SemiBold
-    )
-    val axisLabelWidth = (0..4).maxOf { i ->
-        measurer.measure(
-            kShort(maxValue * i / 4),
-            axisStyle,
-            maxLines = 1,
-            softWrap = false
-        ).size.width
+    var selected by remember(dashboard, filter) { mutableStateOf<Int?>(null) }
+    val fallbackColors = listOf(c.accent, c.accent2, c.warn, c.good, c.bad)
+    val names = slices.map { slice ->
+        slice.categoryId?.let { dashboard.categoryName(it, swahili) }
+            ?: stringResource(R.string.insights_chart_other_categories)
     }
-    val leftPx = axisLabelWidth + with(density) { (8.dp * chartScale).toPx() }
-    val rightPx = with(density) { (8.dp * chartScale).toPx() }
-    val topPx = with(density) { (34.dp * chartScale).toPx() }
-    val bottomPx = with(density) { (34.dp * chartScale).toPx() }
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(260.dp * chartScale)
-            .pointerInput(dashboard, budgetCents, selected, leftPx, rightPx) {
-                detectTapGestures { offset ->
-                    val slot = (size.width - leftPx - rightPx) / months.size
-                    val index = ((offset.x - leftPx) / slot).toInt().coerceIn(0, months.lastIndex)
-                    val month = months[index]
-                    val stats = dashboard.stats[month] ?: return@detectTapGestures
-                    val foreign = stats.foreignSpend
-                    val text = buildString {
-                        append(
-                            resources.getString(
-                                R.string.insights_chart_spend_month,
-                                monthShort(month),
-                                formatKesNumber(stats.kesSpend)
-                            )
+    val percents = slices.map { slice ->
+        ((slice.kesCents * 100.0) / total).roundToInt()
+    }
+    val visualSlices = slices.mapIndexed { index, slice ->
+        SpendPieSlice(
+            label = names[index],
+            valueCents = slice.kesCents,
+            color = categoryColor(slice.colorHex, fallbackColors[index % fallbackColors.size])
+        )
+    }
+    val description = names.mapIndexed { index, name ->
+        resources.getString(
+            R.string.insights_pie_detail,
+            name,
+            formatKesNumber(slices[index].kesCents),
+            percents[index]
+        )
+    }.joinToString("; ")
+    val selectedCaption = selected?.let { index ->
+        resources.getString(
+            R.string.insights_pie_detail,
+            names[index],
+            formatKesNumber(slices[index].kesCents),
+            percents[index]
+        )
+    }.orEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            stringResource(R.string.insights_pie_total, formatKesNumber(total)),
+            style = MaterialTheme.typography.labelLarge,
+            color = c.ink2
+        )
+        SpendPieCanvas(
+            slices = visualSlices,
+            selectedIndex = selected,
+            onSelect = { index -> selected = if (selected == index) null else index },
+            separatorColor = c.card,
+            description = description,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            slices.forEachIndexed { index, slice ->
+                val isSelected = selected == index
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isSelected) c.card2 else Color.Transparent)
+                        .clickable(role = Role.Button) {
+                            selected = if (isSelected) null else index
+                        }
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(visualSlices[index].color)
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            names[index],
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = c.ink
                         )
-                        if (stats.projectedKes > stats.kesSpend) {
-                            append(
-                                resources.getString(
-                                    R.string.insights_chart_projected,
-                                    formatKesNumber(stats.projectedKes)
-                                )
-                            )
-                        }
-                        if (stats.projectedKes > budgetCents) {
-                            append(
-                                resources.getString(
-                                    R.string.insights_chart_over_budget,
-                                    formatKesNumber(stats.projectedKes - budgetCents)
-                                )
-                            )
-                        } else {
-                            append(
-                                resources.getString(
-                                    R.string.insights_chart_under_budget,
-                                    formatKesNumber(budgetCents - stats.projectedKes)
-                                )
-                            )
-                        }
-                        append(resources.getString(R.string.insights_chart_payments, stats.payments))
-                        if (foreign.isNotEmpty()) {
-                            append(
-                                resources.getString(
-                                    R.string.insights_chart_also_paid,
-                                    foreignLine(foreign)
-                                )
-                            )
-                        }
+                        Text(
+                            stringResource(
+                                R.string.insights_pie_legend,
+                                formatKesNumber(slice.kesCents),
+                                percents[index]
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.ink2
+                        )
                     }
-                    caption = text
-                    onSelect(month)
                 }
             }
-    ) {
-        val left = leftPx
-        val right = rightPx
-        val top = topPx
-        val bottom = bottomPx
-        val chartWidth = size.width - left - right
-        val chartHeight = size.height - top - bottom
-        fun y(value: Double): Float = (top + chartHeight - (value / maxValue) * chartHeight).toFloat()
-
-        for (i in 0..4) {
-            val value = maxValue * i / 4
-            drawLine(c.grid, Offset(left, y(value)), Offset(size.width - right, y(value)), 1.dp.toPx())
-            drawChartLabel(
-                measurer, kShort(value), left - (6.dp * chartScale).toPx(), y(value), c.ink2,
-                size = chartSp(10.5f), right = true
-            )
         }
-        val slot = chartWidth / months.size
-        val barWidth = min((58.dp * chartScale).toPx(), slot * 0.56f)
-        val valueMaxWidth = slot - (4.dp * chartScale).toPx()
-        months.forEachIndexed { index, month ->
-            val stats = dashboard.stats[month] ?: return@forEachIndexed
-            val spend = stats.kesSpend / 100.0
-            val projected = stats.projectedKes / 100.0
-            val centerX = left + slot * index + slot / 2f
-            if (projected > spend) {
-                drawRoundRect(
-                    color = c.accent.copy(alpha = 0.35f),
-                    topLeft = Offset(centerX - barWidth / 2f, y(projected)),
-                    size = Size(barWidth, y(spend) - y(projected)),
-                    cornerRadius = CornerRadius((4.dp * chartScale).toPx()),
-                    style = Stroke(
-                        width = 1.5.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-                    )
-                )
-            }
-            val alpha = if (selected == null || selected == month) 1f else 0.35f
-            drawRoundRect(
-                color = c.accent.copy(alpha = alpha),
-                topLeft = Offset(centerX - barWidth / 2f, y(spend)),
-                size = Size(barWidth, y(0.0) - y(spend)),
-                cornerRadius = CornerRadius((5.dp * chartScale).toPx())
-            )
-            val topValue = max(projected, spend)
-            val shortValue = kShort(topValue)
-            val fullLabel = if (projected > spend) {
-                shortValue + " " + resources.getString(R.string.insights_chart_proj_suffix)
-            } else {
-                shortValue
-            }
-            val label = if (projected > spend) {
-                val fullWidth = measurer.measure(
-                    fullLabel,
-                    valueStyle,
-                    maxLines = 1,
-                    softWrap = false
-                ).size.width
-                if (fullWidth > valueMaxWidth) "~$shortValue" else fullLabel
-            } else {
-                fullLabel
-            }
-            drawChartLabel(
-                measurer, label, centerX, y(topValue) - (11.dp * chartScale).toPx(), c.ink,
-                size = chartSp(10.5f), center = true, bold = true, maxWidth = valueMaxWidth
-            )
-            val shortMonth = monthShort(month)
-            val fullMonthLabel = if (stats.elapsedDays < stats.daysInMonth) {
-                resources.getString(
-                    R.string.insights_month_to,
-                    shortMonth,
-                    stats.elapsedDays
-                )
-            } else {
-                shortMonth
-            }
-            val monthLabel = if (
-                measurer.measure(fullMonthLabel, monthStyle, maxLines = 1, softWrap = false)
-                    .size.width > slot - (2.dp * chartScale).toPx()
-            ) {
-                shortMonth
-            } else {
-                fullMonthLabel
-            }
-            drawChartLabel(
-                measurer, monthLabel, centerX, size.height - (12.dp * chartScale).toPx(), c.ink2,
-                size = chartSp(10.5f), center = true, maxWidth = slot - (2.dp * chartScale).toPx()
-            )
-        }
-        drawLine(
-            c.ink2,
-            Offset(left, y(budget)),
-            Offset(size.width - right, y(budget)),
-            1.5.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
-        )
-        drawChartLabel(
-            measurer,
-            resources.getString(R.string.insights_budget_line, formatKesNumber(budgetCents)),
-            left,
-            (10.dp * chartScale).toPx(),
-            c.ink,
-            size = chartSp(10.5f),
-            bold = true
-        )
+        ChartCaption(selectedCaption.ifBlank { stringResource(R.string.insights_pie_hint) })
     }
-    ChartCaption(caption)
 }
 
 @Composable

@@ -7,6 +7,15 @@ import com.openui.annotations.OpenUIModel
 @OpenUIModel
 data class InsightSeries(val name: String, val values: List<Double>)
 
+/** One slice of the top-spending pie chart. Values are KES cents; percent is 0..100. */
+@OpenUIModel
+data class InsightSlice(
+    val name: String,
+    val valueCents: Long,
+    val percent: Int,
+    val colorHex: String
+)
+
 /** One label/value row in a facts card. */
 @OpenUIModel
 data class InsightFact(val label: String, val value: String)

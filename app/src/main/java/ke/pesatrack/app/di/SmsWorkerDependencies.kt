@@ -11,6 +11,7 @@ import ke.pesatrack.app.data.sms.BudgetNotifications
 import ke.pesatrack.app.data.sms.SenderAllowlist
 import ke.pesatrack.app.data.sms.SmsMessageStore
 import ke.pesatrack.app.data.sms.SmsReader
+import ke.pesatrack.app.data.widget.WidgetUpdater
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -23,4 +24,5 @@ interface SmsWorkerDependencies {
     fun importState(): ImportState
     fun budgetNotifications(): BudgetNotifications
     fun alertNotifications(): AlertNotifications
+    fun widgetUpdater(): WidgetUpdater
 }

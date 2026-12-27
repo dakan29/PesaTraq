@@ -101,6 +101,16 @@ data class InsightForeignTxn(
     val categoryNameSw: String
 )
 
+/**
+ * One slice of the top-spending pie chart. [categoryId] is null for the rolled-up
+ * "Other categories" slice; foreign currencies are never included because this is KES only.
+ */
+data class InsightSpendSlice(
+    val categoryId: Long?,
+    val kesCents: Long,
+    val colorHex: String
+)
+
 data class InsightsDashboard(
     val months: List<YearMonth>,
     val stats: Map<YearMonth, InsightMonthStats>,
@@ -140,6 +150,33 @@ data class InsightsDashboard(
     fun categoryName(id: Long, swahili: Boolean): String {
         val category = categories[id] ?: return if (swahili) "Nyingine" else "Other"
         return if (swahili) category.nameSw else category.name
+    }
+
+    /**
+     * Top KES spending categories for [months], largest first. If more than [limit]
+     * categories have spending, the remainder is rolled into one "Other categories" slice
+     * with a null [InsightSpendSlice.categoryId] so the pie still adds up to total KES spend.
+     */
+    fun spendSlicesFor(months: List<YearMonth>, limit: Int = 5): List<InsightSpendSlice> {
+        if (months.isEmpty() || limit <= 0) return emptyList()
+        val active = months.filter { it in this.months }.ifEmpty { return emptyList() }
+        val rows = categoryTotals.mapNotNull { (categoryId, byMonth) ->
+            val kes = active.sumOf { byMonth[it]?.get(HOME_CURRENCY) ?: 0L }
+            if (kes <= 0L) return@mapNotNull null
+            InsightSpendSlice(
+                categoryId = categoryId,
+                kesCents = kes,
+                colorHex = categories[categoryId]?.colorHex ?: "#90A4AE"
+            )
+        }.sortedByDescending { it.kesCents }
+        val top = rows.take(limit)
+        val rest = rows.drop(limit)
+        if (rest.isEmpty()) return top
+        return top + InsightSpendSlice(
+            categoryId = null,
+            kesCents = rest.sumOf { it.kesCents },
+            colorHex = "#90A4AE"
+        )
     }
 
     companion object {

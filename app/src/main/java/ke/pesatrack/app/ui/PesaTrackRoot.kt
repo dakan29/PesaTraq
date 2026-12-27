@@ -59,7 +59,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,8 +72,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -83,10 +88,15 @@ import androidx.room.withTransaction
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -103,6 +113,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ke.pesatrack.app.R
+import ke.pesatrack.app.AppLaunchKind
+import ke.pesatrack.app.AppLaunchRequest
 import ke.pesatrack.app.BuildConfig
 import ke.pesatrack.app.data.backup.EncryptedTransactionBackup
 import ke.pesatrack.app.data.backup.BackupSnapshot
@@ -127,7 +139,12 @@ import ke.pesatrack.app.data.planning.PlannerSnapshot
 import ke.pesatrack.app.data.alerts.AlertNotifications
 import ke.pesatrack.app.domain.MatchType
 import ke.pesatrack.app.domain.RuleOrigin
+import ke.pesatrack.app.data.security.AppLockAuthenticator
+import ke.pesatrack.app.data.security.AppLockState
 import ke.pesatrack.app.data.settings.ThemeState
+import ke.pesatrack.app.data.share.SharedImportCoordinator
+import ke.pesatrack.app.data.share.SharedImportSaveResult
+import ke.pesatrack.app.data.share.SharedTransactionDraft
 import ke.pesatrack.app.data.sms.SenderAllowlist
 import ke.pesatrack.app.data.sms.BudgetNotifications
 import ke.pesatrack.app.data.sms.OnboardingState
@@ -138,6 +155,8 @@ import ke.pesatrack.app.data.sms.ImportState
 import ke.pesatrack.app.data.update.UpdateChecker
 import ke.pesatrack.app.data.update.UpdateCheckResult
 import ke.pesatrack.app.data.update.UpdateInfo
+import ke.pesatrack.app.data.widget.WidgetPreferences
+import ke.pesatrack.app.data.widget.WidgetUpdater
 import ke.pesatrack.app.domain.CategoryKind
 import ke.pesatrack.app.domain.CalendarDateRange
 import ke.pesatrack.app.domain.CalendarDateRanges
@@ -186,7 +205,13 @@ fun PesaTrackRoot(
     alertNotifications: AlertNotifications,
     importState: ImportState,
     themeState: ThemeState,
-    darkTheme: Boolean
+    darkTheme: Boolean,
+    appLockState: AppLockState,
+    widgetPreferences: WidgetPreferences,
+    widgetUpdater: WidgetUpdater,
+    sharedImportCoordinator: SharedImportCoordinator,
+    launchRequest: AppLaunchRequest?,
+    onLaunchConsumed: (Long) -> Unit
 ) {
     val resources = LocalResources.current
     val navController = rememberNavController()
@@ -208,8 +233,29 @@ fun PesaTrackRoot(
     var importTotal by remember { mutableIntStateOf(0) }
     var refreshToken by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val onboardingState = remember(context) { OnboardingState(context) }
     var onboardingComplete by remember { mutableStateOf<Boolean?>(null) }
+    var pendingAddExpense by remember { mutableStateOf(false) }
+    var shareImportState by remember { mutableStateOf<SharedImportUiState?>(null) }
+    var shareSaving by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner, widgetUpdater) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        widgetUpdater.updateAll()
+                    } catch (error: Exception) {
+                        Log.e("PesaTrack", "Could not refresh home-screen widget", error)
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(onboardingState) {
         onboardingComplete = onboardingState.isComplete()
@@ -261,6 +307,11 @@ fun PesaTrackRoot(
                     incomeDocuments = database.incomeDao().documents()
                 )
             }
+            try {
+                withContext(Dispatchers.IO) { widgetUpdater.updateAll() }
+            } catch (error: Exception) {
+                Log.e("PesaTrack", "Could not refresh home-screen widget", error)
+            }
         } catch (error: Exception) {
             Log.e("PesaTrack", "Failed to load dashboard data", error)
             snackbar.showSnackbar(resources.getString(R.string.load_data_failed))
@@ -296,6 +347,7 @@ fun PesaTrackRoot(
                     Log.e("PesaTrack", "Could not check money alerts", error)
                 }
                 snackbar.showSnackbar(resources.getString(R.string.import_complete, summary.processed, summary.total))
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             } catch (error: SecurityException) {
                 snackbar.showSnackbar(resources.getString(R.string.import_permission_error))
             } catch (error: Exception) {
@@ -321,6 +373,76 @@ fun PesaTrackRoot(
             smsPermission.launch(
                 arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
             )
+        }
+    }
+
+    fun navigateToTab(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    fun saveSharedDraft(draft: SharedTransactionDraft) {
+        if (shareSaving) return
+        shareSaving = true
+        scope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) { sharedImportCoordinator.save(draft) }
+            } catch (error: Exception) {
+                Log.e("PesaTrack", "Could not save shared transaction", error)
+                SharedImportSaveResult.Failed(error.localizedMessage)
+            }
+            shareSaving = false
+            when (result) {
+                is SharedImportSaveResult.Saved -> {
+                    shareImportState = null
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    refreshToken++
+                    snackbar.showSnackbar(resources.getString(R.string.shared_import_saved))
+                }
+                SharedImportSaveResult.Duplicate -> {
+                    shareImportState = null
+                    snackbar.showSnackbar(resources.getString(R.string.shared_import_duplicate))
+                }
+                is SharedImportSaveResult.Failed -> {
+                    Log.e("PesaTrack", "Shared transaction save failed: ${result.message}")
+                    snackbar.showSnackbar(resources.getString(R.string.shared_import_save_failed))
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(launchRequest, onboardingComplete) {
+        val request = launchRequest ?: return@LaunchedEffect
+        if (onboardingComplete != true) return@LaunchedEffect
+        when (request.kind) {
+            AppLaunchKind.IMPORT_SMS -> {
+                requestSmsImport()
+                onLaunchConsumed(request.id)
+            }
+            AppLaunchKind.ADD_EXPENSE -> {
+                pendingAddExpense = true
+                navigateToTab("transactions")
+                onLaunchConsumed(request.id)
+            }
+            AppLaunchKind.OPEN_INSIGHTS -> {
+                navigateToTab("insights")
+                onLaunchConsumed(request.id)
+            }
+            AppLaunchKind.OPEN_FREEDOM -> {
+                navigateToTab("freedom")
+                onLaunchConsumed(request.id)
+            }
+            AppLaunchKind.SHARE_TEXT -> {
+                shareImportState = SharedImportUiState.Loading
+                val preview = withContext(Dispatchers.IO) {
+                    sharedImportCoordinator.preview(request.sharedText.orEmpty())
+                }
+                shareImportState = preview.toUiState()
+                onLaunchConsumed(request.id)
+            }
         }
     }
 
@@ -391,7 +513,10 @@ fun PesaTrackRoot(
                     onImport = ::requestSmsImport,
                     onIncome = { navController.navigate("income") },
                     onWallets = { navController.navigate("wallets") },
-                    onTransactions = { navController.navigate("transactions") }
+                    onTransactions = { navController.navigate("transactions") },
+                    onCategory = { categoryId ->
+                        navController.navigate("transactions?categoryId=$categoryId")
+                    }
                 )
             }
             composable("income") {
@@ -477,8 +602,26 @@ fun PesaTrackRoot(
             composable("wallets") {
                 WalletsScreen(data, loading, database, refreshToken) { navController.popBackStack() }
             }
-            composable("transactions") {
-                TransactionsScreen(data, loading, database, refreshToken, snackbar, scope) { refreshToken++ }
+            composable(
+                route = "transactions?categoryId={categoryId}",
+                arguments = listOf(
+                    navArgument("categoryId") {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    }
+                )
+            ) { entry ->
+                TransactionsScreen(
+                    data = data,
+                    loading = loading,
+                    database = database,
+                    refreshToken = refreshToken,
+                    snackbar = snackbar,
+                    scope = scope,
+                    initialCategoryId = entry.arguments?.getLong("categoryId")?.takeIf { it >= 0L },
+                    openAddExpense = pendingAddExpense,
+                    onOpenAddExpenseHandled = { pendingAddExpense = false }
+                ) { refreshToken++ }
             }
             composable("budgets") {
                 BudgetsScreen(data, loading, database, snackbar) { refreshToken++ }
@@ -507,7 +650,10 @@ fun PesaTrackRoot(
                     database = database,
                     onImport = ::requestSmsImport,
                     onRefresh = { refreshToken++ },
-                    onCheckUpdates = { navController.navigate("update") }
+                    onCheckUpdates = { navController.navigate("update") },
+                    appLockState = appLockState,
+                    widgetPreferences = widgetPreferences,
+                    widgetUpdater = widgetUpdater
                 )
             }
             composable("update") {
@@ -517,6 +663,18 @@ fun PesaTrackRoot(
                 )
             }
         }
+    }
+
+    shareImportState?.let { state ->
+        SharedImportDialog(
+            state = state,
+            saving = shareSaving,
+            onDismiss = { if (!shareSaving) shareImportState = null },
+            onSave = {
+                val confirm = state as? SharedImportUiState.Confirm
+                if (confirm != null) saveSharedDraft(confirm.draft)
+            }
+        )
     }
 
     startupUpdate?.let { info ->
@@ -556,7 +714,8 @@ private fun HomeScreen(
     onImport: () -> Unit,
     onIncome: () -> Unit,
     onWallets: () -> Unit,
-    onTransactions: () -> Unit
+    onTransactions: () -> Unit,
+    onCategory: (Long) -> Unit
 ) {
     ScreenColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -634,7 +793,21 @@ private fun HomeScreen(
                 }
             }
             data.recentTransactions.forEach { transaction ->
-                TransactionRow(transaction, data.categories)
+                val categoryName = data.categories
+                    .firstOrNull { it.id == transaction.categoryId }
+                    ?.localizedName()
+                    ?: stringResource(R.string.uncategorized)
+                TransactionRow(
+                    transaction,
+                    data.categories,
+                    Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = stringResource(
+                            R.string.transactions_open_category,
+                            categoryName
+                        )
+                    ) { onCategory(transaction.categoryId) }
+                )
             }
         }
         OutlinedButton(onClick = onImport, Modifier.fillMaxWidth(), enabled = !loading && !importing) {
@@ -1237,15 +1410,26 @@ private fun TransactionsScreen(
     refreshToken: Int,
     snackbar: SnackbarHostState,
     scope: kotlinx.coroutines.CoroutineScope,
+    initialCategoryId: Long? = null,
+    openAddExpense: Boolean = false,
+    onOpenAddExpenseHandled: () -> Unit = {},
     onChanged: () -> Unit
 ) {
     val resources = LocalResources.current
+    val haptic = LocalHapticFeedback.current
     var selected by remember { mutableStateOf<TransactionEntity?>(null) }
     var pendingCategoryChange by remember {
         mutableStateOf<Pair<TransactionEntity, CategoryEntity>?>(null)
     }
     var search by remember { mutableStateOf("") }
+    var selectedCategoryId by remember(initialCategoryId) { mutableStateOf(initialCategoryId) }
     var showAddExpense by remember { mutableStateOf(false) }
+    LaunchedEffect(openAddExpense) {
+        if (openAddExpense) {
+            showAddExpense = true
+            onOpenAddExpenseHandled()
+        }
+    }
     var allTransactions by remember { mutableStateOf<List<TransactionEntity>>(emptyList()) }
     var transactionsLoading by remember { mutableStateOf(true) }
     val context = LocalContext.current
@@ -1258,11 +1442,13 @@ private fun TransactionsScreen(
         }
         transactionsLoading = false
     }
-    val visibleTransactions = remember(allTransactions, search) {
-        allTransactions.filter {
-            search.isBlank() || it.counterparty.contains(search, ignoreCase = true) ||
-                it.note.contains(search, ignoreCase = true) ||
-                it.reference.orEmpty().contains(search, ignoreCase = true)
+    val visibleTransactions = remember(allTransactions, search, selectedCategoryId) {
+        val query = search.trim()
+        allTransactions.filter { transaction ->
+            (query.isBlank() || transaction.counterparty.contains(query, ignoreCase = true) ||
+                transaction.note.contains(query, ignoreCase = true) ||
+                transaction.reference.orEmpty().contains(query, ignoreCase = true)) &&
+                (selectedCategoryId == null || transaction.categoryId == selectedCategoryId)
         }
     }
     LazyColumn(
@@ -1288,6 +1474,28 @@ private fun TransactionsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+        }
+        val categoryFilterId = selectedCategoryId
+        if (categoryFilterId != null) {
+            item(key = "category_filter") {
+                val categoryName = data.categories
+                    .firstOrNull { it.id == categoryFilterId }
+                    ?.localizedName()
+                    ?: stringResource(R.string.uncategorized)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.transactions_category_filter, categoryName),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(onClick = { selectedCategoryId = null }) {
+                        Text(stringResource(R.string.all_categories))
+                    }
+                }
+            }
         }
         when {
             transactionsLoading || loading -> item { CenterProgress() }
@@ -1357,6 +1565,7 @@ private fun TransactionsScreen(
                         }
                         pendingCategoryChange = null
                         onChanged()
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     } catch (error: Exception) {
                         Log.e("PesaTrack", "Could not update transaction category", error)
                         snackbar.showSnackbar(error.localizedMessage ?: "Could not update category")
@@ -1667,6 +1876,7 @@ private fun BudgetsScreen(
     var selectedGoal by remember { mutableStateOf<SavingsGoalEntity?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     ScreenColumn {
         Text(stringResource(R.string.tab_budgets), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.month_current), style = MaterialTheme.typography.titleMedium)
@@ -1725,6 +1935,7 @@ private fun BudgetsScreen(
                         )
                         showBudgetDialog = false
                         onChanged()
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     } catch (error: Exception) {
                         Log.e("PesaTrack", "Could not save budget", error)
                         snackbar.showSnackbar(error.localizedMessage ?: "Could not save budget")
@@ -1778,6 +1989,7 @@ private fun BudgetsScreen(
                         }
                         selectedGoal = null
                         onChanged()
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     } catch (error: Exception) {
                         Log.e("PesaTrack", "Could not save savings contribution", error)
                         snackbar.showSnackbar(error.localizedMessage ?: "Could not save contribution")
@@ -1965,7 +2177,10 @@ private fun SettingsScreen(
     database: AppDatabase,
     onImport: () -> Unit,
     onRefresh: () -> Unit,
-    onCheckUpdates: () -> Unit
+    onCheckUpdates: () -> Unit,
+    appLockState: AppLockState,
+    widgetPreferences: WidgetPreferences,
+    widgetUpdater: WidgetUpdater
 ) {
     val resources = LocalResources.current
     var showBackupDialog by remember { mutableStateOf(false) }
@@ -1978,6 +2193,9 @@ private fun SettingsScreen(
     var backupUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val appLockEnabled by appLockState.enabled.collectAsState(initial = true)
+    val hideWidgetAmounts by widgetPreferences.hideAmounts.collectAsState(initial = true)
+    val canUseAppLock = AppLockAuthenticator.canAuthenticate(context)
     var notificationsEnabled by remember { mutableStateOf(false) }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -2104,6 +2322,53 @@ private fun SettingsScreen(
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.privacy_description))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_app_lock_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.settings_app_lock_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!canUseAppLock) {
+                    Text(
+                        stringResource(R.string.settings_app_lock_unavailable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            Switch(
+                checked = appLockEnabled && canUseAppLock,
+                enabled = canUseAppLock,
+                onCheckedChange = { enabled ->
+                    scope.launch { appLockState.setEnabled(enabled) }
+                }
+            )
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_widget_privacy_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.settings_widget_privacy_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = hideWidgetAmounts,
+                onCheckedChange = { hide ->
+                    scope.launch {
+                        widgetPreferences.setHideAmounts(hide)
+                        try {
+                            withContext(Dispatchers.IO) { widgetUpdater.updateAll() }
+                        } catch (error: Exception) {
+                            Log.e("PesaTrack", "Could not refresh home-screen widget", error)
+                        }
+                    }
+                }
+            )
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.dark_mode), style = MaterialTheme.typography.titleMedium)
@@ -2532,7 +2797,7 @@ internal fun CategoryEntity.localizedName(): String =
 internal fun isSwahili(): Boolean = Locale.getDefault().language == "sw"
 
 private fun NavDestination?.isOnRoute(route: String): Boolean =
-    this?.hierarchy?.any { it.route == route } == true
+    this?.hierarchy?.any { it.route?.substringBefore("?") == route } == true
 
 private fun currentMonthRange(): Pair<Long, Long> {
     val zone = ZoneId.systemDefault()

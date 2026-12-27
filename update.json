@@ -1,17 +1,21 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
-  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.6-universal.apk",
-  "sha256": "c26ba96402490e88d753e0105bda0905c9021f0bf76da9706e01fe58387851b6",
-  "publishedAt": "2026-12-23",
+  "versionCode": 8,
+  "versionName": "1.7",
+  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.7-universal.apk",
+  "sha256": "85e1aa38e9d64ff83c5e215db90ce8216476510b816a752bf7e5dfffded0b09e",
+  "publishedAt": "2026-12-27",
   "notes": [
-    "Insights now opens with a Money brief generated on your phone: spending, projected spend, fees, Fuliza, top payees, foreign currency and likely recurring bills at a glance.",
-    "The brief adds a spend-by-month chart and a category ranking, plus Refresh brief and Open transactions actions that work with your existing data.",
-    "Built with the latest Android toolchain and Compose for smoother, more reliable screens. Your data, database and settings carry over unchanged."
+    "App lock: protect your ledger with your fingerprint, face, or device PIN, pattern or password. PesaTraQ locks when you open it or return from the background, and you can turn the lock off in Settings.",
+    "Home-screen widget: see this month's spend against your budget and the safe daily amount at a glance. Amounts stay hidden by default for privacy, with a one-tap import button.",
+    "Share to PesaTraQ: share a payment or SMS text from any app and PesaTraQ parses it, shows a confirmation preview, and skips transactions you already have.",
+    "App shortcuts: press and hold the PesaTraQ icon to jump straight to Import SMS, Add expense, Insights, or the Freedom plan.",
+    "Insights and Home refinements: a top-5 category spending pie, a live Nairobi clock, and Home recent transactions that open the filtered Activity list."
   ],
   "notesSw": [
-    "Insights sasa huanza na Muhtasari wa pesa unaoundwa kwenye simu yako: matumizi, makadirio, ada, Fuliza, wapokeaji wakuu, sarafu za kigeni na bili zinazojirudia kwa mtazamo mmoja.",
-    "Muhtasari unaongeza chati ya matumizi kwa mwezi na orodha ya kategoria, pamoja na vitendo vya Sasisha muhtasari na Fungua miamala vinavyofanya kazi na data yako iliyopo.",
-    "Imeundwa na zana za kisasa za Android na Compose kwa skrini laini na za kuaminika zaidi. Data yako, hifadhidata na mipangilio hubaki bila kubadilika."
+    "Kuingia kwa nenosha: linda daftari yako kwa alama ya kidole, uso, au PIN, mduara au nenosha ya kifaa. PesaTraQ inafungwa unapofungua au kurudi kutoka mandhari ya nyuma, na unaweza kuzima kuingia huku kwenye Mipangilio.",
+    "Kidole cha skrini ya nyumbani: ona matumizi ya mwezi huu dhidi ya bajeti yako na kiasi salama cha kutumia kwa siku kwa mtazamo mmoja. Kiasi hufichwa kwa chaguo-msingi kwa faragha, na kitufe cha upakiaji wa moja kwa moja.",
+    "Shiriki hadi PesaTraQ: shiriki maandishi ya malipo au SMS kutoka programu yoyote na PesaTraQ itayatafsiri, kuonyesha hakiki ya uthibitisho, na kiruka miamala uliyo nayo tayari.",
+    "Njia za mkato za programu: shinikiza na ushikilie icon ya PesaTraQ kuruka moja kwa moja kwenye Pakia SMS, Ongeza gharama, Maonero, au Mpango wa Uhuru.",
+    "Uboreshaji wa Maonero na Nyumbani: chati ya duara ya kategoria 5 bora za matumizi, saa hai ya Nairobi, na miamala ya hivi karibuni kwenye Nyumbani sasa inafungua orodha ya Shughuli iliyochujwa."
   ]
 }
