@@ -58,17 +58,24 @@ android {
     defaultConfig {
         applicationId = "ke.pesatrack.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 8
-        versionName = "1.7"
+        targetSdk = 36
+        versionCode = 9
+        versionName = "1.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "PLAY_BUILD", "false")
     }
 
+    // ABI splits for GitHub-distributed release APKs: ship a universal APK for every
+    // device and a lean arm64 build for modern phones. AGP emits multiple shrunk
+    // resource files when splits are enabled during an AAB build, so disable splits
+    // when the requested task is bundlePlay. Play delivers ABIs server-side from the AAB.
+    val buildingPlayBundle = gradle.startParameter.taskNames.any {
+        it.contains("bundlePlay", ignoreCase = true)
+    }
     splits {
         abi {
-            isEnable = true
+            isEnable = !buildingPlayBundle
             reset()
-            // Ship a universal APK for every device and a lean arm64 build for modern phones.
             include("arm64-v8a")
             isUniversalApk = true
         }
@@ -96,10 +103,18 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
+            buildConfigField("boolean", "PLAY_BUILD", "false")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        // Google Play distribution: Play delivers updates, so the GitHub APK self-updater,
+        // its install/network permissions, FileProvider and package-archive query are excluded.
+        create("play") {
+            initWith(getByName("release"))
+            buildConfigField("boolean", "PLAY_BUILD", "true")
+            matchingFallbacks += listOf("release")
         }
     }
 }

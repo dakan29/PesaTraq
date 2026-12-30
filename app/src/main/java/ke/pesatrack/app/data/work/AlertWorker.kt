@@ -21,6 +21,10 @@ class AlertWorker(
             SmsWorkerDependencies::class.java
         )
         dependencies.alertNotifications().notifyActive(dependencies.database())
+        runCatching {
+            ke.pesatrack.app.data.planning.PayoutPlanManager(applicationContext)
+                .refreshAndNotify(dependencies.database())
+        }
         Result.success()
     } catch (_: Exception) {
         Result.retry()

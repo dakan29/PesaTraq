@@ -4,17 +4,18 @@ import ke.pesatrack.app.data.db.TransactionEntity
 
 data class WalletSnapshot(
     val mpesaBalanceCents: Long? = null,
+    val airtelBalanceCents: Long? = null,
     val fulizaOwedCents: Long = 0L
 ) {
     val hasData: Boolean
-        get() = mpesaBalanceCents != null || fulizaOwedCents > 0L
+        get() = mpesaBalanceCents != null || airtelBalanceCents != null || fulizaOwedCents > 0L
 
     /**
      * Cash actually available after repaying an outstanding Fuliza balance. A Fuliza draw is
      * borrowed money, so it must never be presented as a positive M-PESA balance.
      */
     val netPositionCents: Long?
-        get() = if (!hasData) null else (mpesaBalanceCents ?: 0L) - fulizaOwedCents
+        get() = if (!hasData) null else ((mpesaBalanceCents ?: 0L) + (airtelBalanceCents ?: 0L) - fulizaOwedCents)
 }
 
 object WalletBalance {
@@ -66,8 +67,18 @@ object WalletBalance {
             .asSequence()
             .mapNotNull { outstandingFrom(it.rawBody) }
             .lastOrNull()
+        val airtel = transactions.filter {
+            it.source == TxSource.AIRTEL && it.duplicateOfId == null && !it.hidden
+        }
+        val latestAirtelBalance = airtel
+            .sortedWith(compareBy<TransactionEntity>({ it.timestamp }, { it.id }))
+            .asSequence()
+            .filter { it.balanceCents != null }
+            .lastOrNull()
+            ?.balanceCents
         return WalletSnapshot(
             mpesaBalanceCents = latestBalance,
+            airtelBalanceCents = latestAirtelBalance,
             fulizaOwedCents = reportedOwed ?: owed
         )
     }

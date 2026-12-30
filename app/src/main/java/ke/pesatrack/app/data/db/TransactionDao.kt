@@ -40,12 +40,34 @@ interface TransactionDao {
         """SELECT id, code, sender, source, type, amountCents, feeCents, balanceCents,
                   counterparty, counterpartyKey, reference, categoryId, note, timestamp,
                   smsId, '' AS rawBody, dedupeKey, duplicateOfId, userEdited, hidden,
-                  createdAt, currency
+                  createdAt, currency, simSubscriptionId, simSlotIndex, simLabel
            FROM transactions
            WHERE hidden = 0 AND duplicateOfId IS NULL
            ORDER BY timestamp DESC, id DESC"""
     )
     suspend fun visibleForUi(): List<TransactionEntity>
+
+    /**
+     * Full-text transaction search including the original SMS body, sender, amount,
+     * reference, note, counterparty and SIM label. Only used when the user types a query.
+     */
+    @Query(
+        """SELECT * FROM transactions
+           WHERE hidden = 0 AND duplicateOfId IS NULL
+             AND (
+                 :query = ''
+                 OR counterparty LIKE '%' || :query || '%' COLLATE NOCASE
+                 OR note LIKE '%' || :query || '%' COLLATE NOCASE
+                 OR reference LIKE '%' || :query || '%' COLLATE NOCASE
+                 OR rawBody LIKE '%' || :query || '%' COLLATE NOCASE
+                 OR sender LIKE '%' || :query || '%' COLLATE NOCASE
+                 OR type LIKE '%' || :query || '%' COLLATE NOCASE
+                 OR simLabel LIKE '%' || :query || '%' COLLATE NOCASE
+                 OR printf('%.2f', amountCents / 100.0) LIKE '%' || :query || '%'
+             )
+           ORDER BY timestamp DESC, id DESC"""
+    )
+    suspend fun searchVisible(query: String): List<TransactionEntity>
 
     /**
      * Wallet classification looks at the SMS body for PesaLink notices, so this on-demand
@@ -64,7 +86,7 @@ interface TransactionDao {
      */
     @Query(
         """SELECT * FROM transactions
-           WHERE source = 'MPESA' AND hidden = 0 AND duplicateOfId IS NULL
+           WHERE source IN ('MPESA', 'AIRTEL') AND hidden = 0 AND duplicateOfId IS NULL
              AND (balanceCents IS NOT NULL
                   OR type IN ('FULIZA_DRAW', 'FULIZA_REPAY')
                   OR rawBody LIKE '%outstanding%')
@@ -103,6 +125,9 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions WHERE duplicateOfId IS NULL ORDER BY timestamp DESC, id DESC")
     suspend fun forBackup(): List<TransactionEntity>
+
+    @Query("SELECT COUNT(*) FROM transactions")
+    suspend fun countAll(): Int
 
     @Query(
         """SELECT
@@ -222,6 +247,19 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET hidden = 1 WHERE id = :id")
     suspend fun hide(id: Long)
+
+    @Query(
+        """UPDATE transactions SET simLabel = :label
+           WHERE (simSlotIndex = :slot OR (:slot = -1 AND simLabel = :oldLabel))
+             AND (:subId IS NULL OR simSubscriptionId = :subId OR simSubscriptionId IS NULL)"""
+    )
+    suspend fun updateSimLabel(label: String, slot: Int, subId: Int?, oldLabel: String)
+
+    @Query("UPDATE transactions SET simLabel = :label WHERE simSlotIndex = :slot")
+    suspend fun updateSimLabelBySlot(slot: Int, label: String)
+
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    suspend fun byId(id: Long): TransactionEntity?
 }
 
 data class PeriodSummary(

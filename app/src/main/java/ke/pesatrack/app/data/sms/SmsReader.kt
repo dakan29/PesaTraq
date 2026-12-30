@@ -11,7 +11,13 @@ data class FinancialSms(
     val id: Long?,
     val sender: String,
     val body: String,
-    val timestamp: Long
+    val timestamp: Long,
+    /** Subscription id reported by Android for the SIM that received the SMS. */
+    val simSubscriptionId: Int? = null,
+    /** Zero-based SIM slot, when Android can map the subscription to a slot. */
+    val simSlotIndex: Int? = null,
+    /** Friendly SIM name (carrier or user label) stored with the transaction. */
+    val simLabel: String? = null
 )
 
 interface SmsReader {
@@ -53,23 +59,50 @@ class ContentSmsReader @Inject constructor(
         val selection = selection(afterDate)
         if (selection.senders.isEmpty()) return@withContext
         val batch = ArrayList<FinancialSms>(batchSize)
-        context.contentResolver.query(
-            INBOX_URI,
-            arrayOf("_id", "address", "body", "date"),
-            selection.sql,
-            selection.args,
-            "date ASC"
-        )?.use { cursor ->
-            val idColumn = cursor.getColumnIndexOrThrow("_id")
-            val senderColumn = cursor.getColumnIndexOrThrow("address")
-            val bodyColumn = cursor.getColumnIndexOrThrow("body")
-            val dateColumn = cursor.getColumnIndexOrThrow("date")
-            while (cursor.moveToNext()) {
+        // sub_id is exposed by most dual-SIM devices but is not guaranteed by every SMS
+        // provider. Try reading it first and transparently fall back if the provider rejects
+        // the column, so SIM metadata is optional and never breaks SMS import.
+        val withSubscription = arrayOf("_id", "address", "body", "date", "sub_id")
+        val withoutSubscription = arrayOf("_id", "address", "body", "date")
+        val cursor = try {
+            context.contentResolver.query(
+                INBOX_URI,
+                withSubscription,
+                selection.sql,
+                selection.args,
+                "date ASC"
+            )
+        } catch (_: IllegalArgumentException) {
+            context.contentResolver.query(
+                INBOX_URI,
+                withoutSubscription,
+                selection.sql,
+                selection.args,
+                "date ASC"
+            )
+        } catch (_: SecurityException) {
+            throw SecurityException("SMS permission was denied while reading inbox")
+        }
+        cursor?.use {
+            val hasSubscription = it.getColumnIndex("sub_id") >= 0
+            val idColumn = it.getColumnIndexOrThrow("_id")
+            val senderColumn = it.getColumnIndexOrThrow("address")
+            val bodyColumn = it.getColumnIndexOrThrow("body")
+            val dateColumn = it.getColumnIndexOrThrow("date")
+            val subColumn = if (hasSubscription) it.getColumnIndexOrThrow("sub_id") else -1
+            while (it.moveToNext()) {
+                val subscriptionId = if (subColumn >= 0 && !it.isNull(subColumn)) {
+                    it.getInt(subColumn).takeIf { id -> id >= 0 }
+                } else null
+                val metadata = SimMetadataResolver.resolve(context, subscriptionId)
                 batch += FinancialSms(
-                    id = cursor.getLong(idColumn),
-                    sender = cursor.getString(senderColumn).orEmpty(),
-                    body = cursor.getString(bodyColumn).orEmpty(),
-                    timestamp = cursor.getLong(dateColumn)
+                    id = it.getLong(idColumn),
+                    sender = it.getString(senderColumn).orEmpty(),
+                    body = it.getString(bodyColumn).orEmpty(),
+                    timestamp = it.getLong(dateColumn),
+                    simSubscriptionId = subscriptionId,
+                    simSlotIndex = metadata.slotIndex,
+                    simLabel = metadata.label
                 )
                 if (batch.size == batchSize) {
                     onBatch(batch.toList())

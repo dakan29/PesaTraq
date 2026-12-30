@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,6 +46,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +90,7 @@ import ke.pesatrack.app.data.db.DebtEntity
 import ke.pesatrack.app.data.db.FreedomProfileEntity
 import ke.pesatrack.app.data.db.IncomeDocumentEntity
 import ke.pesatrack.app.data.db.IncomeEntryEntity
+import ke.pesatrack.app.data.db.PayoutPlanEntity
 import ke.pesatrack.app.data.db.TransactionEntity
 import ke.pesatrack.app.data.income.DocumentType
 import ke.pesatrack.app.data.income.ExtractedField
@@ -93,6 +98,7 @@ import ke.pesatrack.app.data.income.ParseIssue
 import ke.pesatrack.app.data.income.ParsedDocument
 import ke.pesatrack.app.data.income.StatementParser
 import ke.pesatrack.app.data.planning.IncomeSource
+import ke.pesatrack.app.data.planning.PayoutPlanManager
 import ke.pesatrack.app.data.planning.PlannerSnapshot
 import ke.pesatrack.app.data.sms.matchingCategory
 import ke.pesatrack.app.domain.CategoryKind
@@ -601,6 +607,13 @@ internal fun FreedomDashboardScreen(
     val context = LocalContext.current
     val planner = data.planner
     var showDebtDialog by remember { mutableStateOf(false) }
+    var showPlanDialog by remember { mutableStateOf(false) }
+    var plans by remember { mutableStateOf<List<PayoutPlanEntity>>(emptyList()) }
+    var planReload by remember { mutableIntStateOf(0) }
+    val payoutManager = remember(context) { PayoutPlanManager(context) }
+    LaunchedEffect(data, planReload) {
+        plans = withContext(Dispatchers.IO) { database.payoutPlanDao().all() }
+    }
     ScreenColumn {
         if (asTab) {
             Text(
@@ -808,6 +821,17 @@ internal fun FreedomDashboardScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (!debt.automatic && (debt.lender.isNotBlank() || debt.dueDayOfMonth > 1)) {
+                                    Text(
+                                        stringResource(
+                                            R.string.freedom_debt_details,
+                                            debt.lender.ifBlank { "—" },
+                                            debt.dueDayOfMonth
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             val debtId = debt.id
                             if (!debt.automatic && debtId != null) {
@@ -824,20 +848,106 @@ internal fun FreedomDashboardScreen(
                     }
                 }
             }
+            HorizontalDivider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.payout_plans_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { showPlanDialog = true }) {
+                    Text(stringResource(R.string.payout_add_plan))
+                }
+            }
+            Text(
+                stringResource(R.string.payout_plans_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (plans.isEmpty()) {
+                Text(
+                    stringResource(R.string.payout_no_plans),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                plans.forEach { plan ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.padding(14.dp).fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "${plan.name} · ${formatMoney(plan.amountCents)}",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    stringResource(
+                                        R.string.payout_plan_line,
+                                        payoutDirectionLabel(plan.direction),
+                                        plan.counterparty,
+                                        formatCalendarDate(
+                                            Instant.ofEpochMilli(plan.nextDueAt)
+                                                .atZone(ZoneId.systemDefault()).toLocalDate()
+                                        )
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (plan.lastMatchedAt != null) {
+                                    Text(
+                                        stringResource(
+                                            R.string.payout_matched_on,
+                                            formatCalendarDate(
+                                                Instant.ofEpochMilli(plan.lastMatchedAt)
+                                                    .atZone(ZoneId.systemDefault()).toLocalDate()
+                                            )
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = plan.enabled,
+                                onCheckedChange = { enabled ->
+                                    scope.launch {
+                                        database.payoutPlanDao().save(plan.copy(enabled = enabled))
+                                        planReload++
+                                    }
+                                }
+                            )
+                            IconButton(onClick = {
+                                scope.launch {
+                                    database.payoutPlanDao().delete(plan.id)
+                                    planReload++
+                                }
+                            }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_delete),
+                                    contentDescription = stringResource(R.string.remove)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     if (showDebtDialog) {
         AddDebtDialog(
             onDismiss = { showDebtDialog = false },
-            onSave = { name, balance, rate, minimum ->
+            onSave = { name, lender, balance, rate, minimum, dueDay ->
                 scope.launch {
                     try {
                         database.freedomDao().saveDebt(
                             DebtEntity(
                                 name = name,
+                                lender = lender,
                                 balanceCents = balance,
                                 annualRatePercent = rate,
                                 minimumPaymentCents = minimum,
+                                dueDayOfMonth = dueDay,
                                 createdAt = System.currentTimeMillis()
                             )
                         )
@@ -850,6 +960,151 @@ internal fun FreedomDashboardScreen(
             }
         )
     }
+    if (showPlanDialog) {
+        AddPayoutPlanDialog(
+            onDismiss = { showPlanDialog = false },
+            onSave = { name, counterparty, amount, direction, dueDay, recurrenceDays ->
+                scope.launch {
+                    try {
+                        val today = LocalDate.now()
+                        var due = java.time.YearMonth.from(today).atDay(dueDay.coerceIn(1, 28))
+                        if (due.isBefore(today)) due = due.plusMonths(1)
+                        val nextDueAt = due.atStartOfDay(ZoneId.systemDefault())
+                            .toInstant().toEpochMilli()
+                        database.payoutPlanDao().save(
+                            PayoutPlanEntity(
+                                name = name,
+                                counterparty = counterparty,
+                                amountCents = amount,
+                                direction = direction,
+                                recurrenceDays = recurrenceDays,
+                                dueDayOfMonth = dueDay,
+                                nextDueAt = nextDueAt,
+                                enabled = true,
+                                createdAt = System.currentTimeMillis()
+                            )
+                        )
+                        runCatching { payoutManager.refreshAndNotify(database) }
+                        showPlanDialog = false
+                        planReload++
+                        onRefresh()
+                    } catch (error: Exception) {
+                        snackbar.showSnackbar(error.localizedMessage ?: resources.getString(R.string.load_data_failed))
+                    }
+                }
+            }
+        )
+    }
+}
+
+private fun payoutDirectionLabel(direction: String): String = when (direction) {
+    "PAYOUT" -> "Payout"
+    "INCOME" -> "Expected income"
+    else -> "Payment"
+}
+
+@Composable
+private fun AddPayoutPlanDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, String, Long, String, Int, Int) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var counterparty by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var direction by remember { mutableStateOf("PAYMENT") }
+    var dueDay by remember { mutableStateOf("1") }
+    var recurrenceDays by remember { mutableIntStateOf(0) }
+    val amountCents = amount.toCentsOrNull()
+    val dueDayValue = dueDay.toIntOrNull()
+    val valid = name.isNotBlank() && counterparty.isNotBlank() &&
+        amountCents != null && amountCents > 0 && dueDayValue != null && dueDayValue in 1..28
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.payout_add_plan)) },
+        text = {
+            Column(
+                Modifier.height(460.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    name, { name = it },
+                    label = { Text(stringResource(R.string.payout_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    counterparty, { counterparty = it },
+                    label = { Text(stringResource(R.string.payout_counterparty_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    amount, { amount = it },
+                    label = { Text(stringResource(R.string.payout_amount_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(stringResource(R.string.payout_direction_label), style = MaterialTheme.typography.labelLarge)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("PAYMENT" to R.string.payout_direction_payment,
+                        "PAYOUT" to R.string.payout_direction_payout,
+                        "INCOME" to R.string.payout_direction_income
+                    ).forEach { (value, label) ->
+                        if (direction == value) {
+                            Button(onClick = { direction = value }) { Text(stringResource(label)) }
+                        } else {
+                            OutlinedButton(onClick = { direction = value }) { Text(stringResource(label)) }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    dueDay, { dueDay = it.filter(Char::isDigit).take(2) },
+                    label = { Text(stringResource(R.string.payout_due_day_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(stringResource(R.string.payout_repeat_label), style = MaterialTheme.typography.labelLarge)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(0, 7, 14, 30, 90).forEach { days ->
+                        val label = if (days == 0) {
+                            stringResource(R.string.payout_repeat_monthly)
+                        } else {
+                            stringResource(R.string.payout_repeat_days, days)
+                        }
+                        if (recurrenceDays == days) {
+                            Button(onClick = { recurrenceDays = days }) { Text(label) }
+                        } else {
+                            OutlinedButton(onClick = { recurrenceDays = days }) { Text(label) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = valid,
+                onClick = {
+                    onSave(
+                        name.trim(),
+                        counterparty.trim(),
+                        amountCents!!,
+                        direction,
+                        dueDayValue!!,
+                        recurrenceDays
+                    )
+                }
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    )
 }
 
 @Composable
@@ -892,31 +1147,46 @@ private fun ScenarioCard(scenario: ScenarioProjection, freedomNumber: Long) {
 @Composable
 private fun AddDebtDialog(
     onDismiss: () -> Unit,
-    onSave: (String, Long, Double, Long) -> Unit
+    onSave: (String, String, Long, Double, Long, Int) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
+    var lender by remember { mutableStateOf("") }
     var balance by remember { mutableStateOf("") }
     var rate by remember { mutableStateOf("") }
     var minimum by remember { mutableStateOf("") }
+    var dueDay by remember { mutableStateOf("1") }
     val balanceCents = balance.toCentsOrNull()
     val ratePercent = rate.replace(',', '.').toDoubleOrNull()
     val minimumCents = minimum.toCentsOrNull()
+    val dueDayValue = dueDay.toIntOrNull()
     val valid = name.isNotBlank() && balanceCents != null && balanceCents > 0 &&
-        ratePercent != null && ratePercent >= 0 && minimumCents != null && minimumCents > 0
+        ratePercent != null && ratePercent >= 0 && minimumCents != null && minimumCents > 0 &&
+        dueDayValue != null && dueDayValue in 1..28
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.freedom_add_debt)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.height(460.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.freedom_debt_name)) }, singleLine = true)
+                OutlinedTextField(lender, { lender = it }, label = { Text(stringResource(R.string.debt_lender_label)) }, singleLine = true)
                 OutlinedTextField(balance, { balance = it }, label = { Text(stringResource(R.string.freedom_debt_balance)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(rate, { rate = it }, label = { Text(stringResource(R.string.freedom_debt_rate)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(minimum, { minimum = it }, label = { Text(stringResource(R.string.freedom_debt_minimum)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(
+                    dueDay,
+                    { dueDay = it.filter(Char::isDigit).take(2) },
+                    label = { Text(stringResource(R.string.debt_due_day_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
             }
         },
         confirmButton = {
             TextButton(enabled = valid, onClick = {
-                onSave(name.trim(), balanceCents!!, ratePercent!!, minimumCents!!)
+                onSave(name.trim(), lender.trim(), balanceCents!!, ratePercent!!, minimumCents!!, dueDayValue!!)
             }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }

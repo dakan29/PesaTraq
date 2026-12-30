@@ -1,6 +1,8 @@
 package ke.pesatrack.app.domain.insights
 
 import ke.pesatrack.app.data.db.TransactionEntity
+import ke.pesatrack.app.domain.alerts.SpendingGroup
+import ke.pesatrack.app.domain.alerts.SpendingGroups
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -111,6 +113,30 @@ data class InsightSpendSlice(
     val colorHex: String
 )
 
+data class NeedsWantsTotals(
+    val needsCents: Long = 0L,
+    val wantsCents: Long = 0L,
+    val savingsCents: Long = 0L,
+    val otherCents: Long = 0L
+) {
+    val totalCents: Long get() = needsCents + wantsCents + savingsCents + otherCents
+    val hasData: Boolean get() = totalCents > 0L
+    fun share(cents: Long): Double =
+        if (totalCents > 0L) cents.toDouble() / totalCents.toDouble() else 0.0
+}
+
+data class KeywordSpendStats(
+    val label: String,
+    val keywords: String,
+    val colorHex: String,
+    val kesCents: Long = 0L,
+    val count: Int = 0,
+    val monthly: Map<YearMonth, Long> = emptyMap()
+) {
+    fun shareOf(totalCents: Long): Double =
+        if (totalCents > 0L) kesCents.toDouble() / totalCents.toDouble() else 0.0
+}
+
 data class InsightsDashboard(
     val months: List<YearMonth>,
     val stats: Map<YearMonth, InsightMonthStats>,
@@ -126,7 +152,9 @@ data class InsightsDashboard(
     val removedIgnored: Int,
     val smRideCount: Int,
     val smRideKes: Long,
-    val smRideDays: Int
+    val smRideDays: Int,
+    /** Cleaned transaction rows, kept for personalised keyword and needs/wants analysis. */
+    val rows: List<InsightRow> = emptyList()
 ) {
     val isEmpty: Boolean get() = months.isEmpty()
 
@@ -176,6 +204,85 @@ data class InsightsDashboard(
             categoryId = null,
             kesCents = rest.sumOf { it.kesCents },
             colorHex = "#90A4AE"
+        )
+    }
+
+    /** Needs vs wants split from the 50/30/20 spending-group mapping, KES only. */
+    fun needsWantsFor(selected: List<YearMonth>): NeedsWantsTotals {
+        if (selected.isEmpty()) return NeedsWantsTotals()
+        val selectedSet = selected.toHashSet()
+        var needs = 0L
+        var wants = 0L
+        var savings = 0L
+        var other = 0L
+        rows.asSequence()
+            .filter {
+                it.month in selectedSet && it.currency == HOME_CURRENCY &&
+                    (it.role == InsightRole.SPEND || it.role == InsightRole.REFUND)
+            }
+            .forEach { row ->
+                val signed = if (row.role == InsightRole.REFUND) -row.amountCents else row.amountCents
+                when (SpendingGroups.of(row.categoryName)) {
+                    SpendingGroup.NEEDS -> needs += signed
+                    SpendingGroup.WANTS -> wants += signed
+                    SpendingGroup.SAVINGS -> savings += signed
+                    SpendingGroup.OTHER -> other += signed
+                }
+            }
+        return NeedsWantsTotals(
+            needsCents = needs.coerceAtLeast(0L),
+            wantsCents = wants.coerceAtLeast(0L),
+            savingsCents = savings.coerceAtLeast(0L),
+            otherCents = other.coerceAtLeast(0L)
+        )
+    }
+
+    /**
+     * Matches a user-defined keyword rule against merchant, note, reference and SMS body.
+     * Keywords are comma-separated and matched case-insensitively.
+     */
+    fun keywordStatsFor(
+        label: String,
+        keywords: String,
+        colorHex: String,
+        selected: List<YearMonth>
+    ): KeywordSpendStats {
+        val terms = keywords.split(',', ';', '\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (terms.isEmpty() || selected.isEmpty()) {
+            return KeywordSpendStats(label, keywords, colorHex)
+        }
+        val selectedSet = selected.toHashSet()
+        var total = 0L
+        var count = 0
+        val monthly = LinkedHashMap<YearMonth, Long>()
+        rows.asSequence()
+            .filter {
+                it.month in selectedSet && it.currency == HOME_CURRENCY &&
+                    (it.role == InsightRole.SPEND || it.role == InsightRole.REFUND)
+            }
+            .forEach { row ->
+                val haystack = buildString {
+                    append(row.txn.counterparty).append(' ')
+                    append(row.txn.note).append(' ')
+                    append(row.txn.reference.orEmpty()).append(' ')
+                    append(row.txn.rawBody)
+                }
+                if (terms.any { haystack.contains(it, ignoreCase = true) }) {
+                    val signed = if (row.role == InsightRole.REFUND) -row.amountCents else row.amountCents
+                    total += signed
+                    count++
+                    monthly[row.month] = (monthly[row.month] ?: 0L) + signed
+                }
+            }
+        return KeywordSpendStats(
+            label = label,
+            keywords = keywords,
+            colorHex = colorHex,
+            kesCents = total,
+            count = count,
+            monthly = monthly
         )
     }
 

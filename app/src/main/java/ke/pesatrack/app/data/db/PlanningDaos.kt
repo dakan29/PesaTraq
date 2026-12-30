@@ -21,6 +21,63 @@ interface BudgetDao {
 }
 
 @Dao
+interface BudgetItemDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(item: BudgetItemEntity): Long
+
+    @Query("SELECT * FROM budget_items WHERE budgetId = :budgetId ORDER BY id")
+    suspend fun forBudget(budgetId: Long): List<BudgetItemEntity>
+
+    @Query("SELECT * FROM budget_items ORDER BY budgetId, id")
+    suspend fun all(): List<BudgetItemEntity>
+
+    @Query("DELETE FROM budget_items WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("DELETE FROM budget_items WHERE budgetId = :budgetId")
+    suspend fun deleteForBudget(budgetId: Long)
+}
+
+@Dao
+interface PayoutPlanDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(plan: PayoutPlanEntity): Long
+
+    @Query("SELECT * FROM payout_plans ORDER BY enabled DESC, nextDueAt")
+    suspend fun all(): List<PayoutPlanEntity>
+
+    @Query("SELECT * FROM payout_plans WHERE enabled = 1 ORDER BY nextDueAt")
+    suspend fun active(): List<PayoutPlanEntity>
+
+    @Query("DELETE FROM payout_plans WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface InsightKeywordRuleDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(rule: InsightKeywordRuleEntity): Long
+
+    @Query("SELECT * FROM insight_keyword_rules ORDER BY builtIn DESC, id")
+    suspend fun all(): List<InsightKeywordRuleEntity>
+
+    @Query("DELETE FROM insight_keyword_rules WHERE id = :id AND builtIn = 0")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface AiInsightDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(insight: AiInsightEntity): Long
+
+    @Query("SELECT * FROM ai_insights ORDER BY createdAt DESC, id DESC")
+    suspend fun all(): List<AiInsightEntity>
+
+    @Query("DELETE FROM ai_insights WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
 interface SavingsGoalDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(goal: SavingsGoalEntity): Long

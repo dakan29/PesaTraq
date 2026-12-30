@@ -34,12 +34,17 @@ class SmsReceiver : BroadcastReceiver() {
                 )
                 if (!dependencies.senderAllowlist().isAllowed(sender)) return@launch
                 val body = messages.joinToString(separator = "") { it.messageBody.orEmpty() }
+                val subscriptionId = intent.getIntExtra(SUBSCRIPTION_EXTRA, -1).takeIf { it >= 0 }
+                val metadata = SimMetadataResolver.resolve(context, subscriptionId)
                 val request = OneTimeWorkRequestBuilder<IncomingSmsWorker>()
                     .setInputData(
                         Data.Builder()
                             .putString(IncomingSmsWorker.KEY_SENDER, sender)
                             .putString(IncomingSmsWorker.KEY_BODY, body)
                             .putLong(IncomingSmsWorker.KEY_TIMESTAMP, messages.first().timestampMillis)
+                            .putInt(IncomingSmsWorker.KEY_SUBSCRIPTION_ID, subscriptionId ?: -1)
+                            .putInt(IncomingSmsWorker.KEY_SLOT_INDEX, metadata.slotIndex ?: -1)
+                            .putString(IncomingSmsWorker.KEY_SIM_LABEL, metadata.label)
                             .build()
                     )
                     .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -57,5 +62,6 @@ class SmsReceiver : BroadcastReceiver() {
 
     private companion object {
         const val TAG = "PesaTraQ.SmsReceiver"
+        const val SUBSCRIPTION_EXTRA = "subscription"
     }
 }

@@ -10,9 +10,13 @@ import ke.pesatrack.app.domain.TxType
 
 class RoomSmsMessageStore @Inject constructor(
     private val database: AppDatabase,
-    private val parserPipeline: ParserPipeline
+    private val parserPipeline: ParserPipeline,
+    private val simLabelStore: SimLabelStore
 ) : SmsMessageStore {
     override suspend fun process(message: FinancialSms) {
+        val simLabel = simLabelStore.labelFor(message.simSlotIndex)
+            ?: message.simLabel?.takeIf(String::isNotBlank)
+            ?: SimMetadataResolver.resolveLabel(message.simSlotIndex, message.simSubscriptionId)
         when (val result = parserPipeline.parse(message.sender, message.body, message.timestamp)) {
             is ParseResult.Ignored -> hideSupersededAutoEntry(message)
             is ParseResult.Failed -> {
@@ -102,7 +106,10 @@ class RoomSmsMessageStore @Inject constructor(
                         smsId = message.id,
                         rawBody = message.body,
                         dedupeKey = transactionDedupeKey(transaction),
-                        createdAt = System.currentTimeMillis()
+                        createdAt = System.currentTimeMillis(),
+                        simSubscriptionId = message.simSubscriptionId,
+                        simSlotIndex = message.simSlotIndex,
+                        simLabel = simLabel
                     )
                 )
             }

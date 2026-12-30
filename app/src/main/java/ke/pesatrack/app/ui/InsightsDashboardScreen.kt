@@ -2,7 +2,9 @@ package ke.pesatrack.app.ui
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalConfiguration
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -45,8 +47,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,7 +83,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ke.pesatrack.app.R
+import ke.pesatrack.app.data.db.AiInsightEntity
 import ke.pesatrack.app.data.db.AppDatabase
+import ke.pesatrack.app.data.db.InsightKeywordRuleEntity
+import ke.pesatrack.app.data.settings.AiInsightsPreferences
+import ke.pesatrack.app.domain.insights.AiInsightsPrompt
+import ke.pesatrack.app.domain.insights.DefaultInsightRules
 import ke.pesatrack.app.domain.insights.HeatCell
 import ke.pesatrack.app.domain.insights.HOME_CURRENCY
 import ke.pesatrack.app.domain.insights.INSIGHTS_ZONE
@@ -109,6 +118,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val INSIGHTS_PREFS = "insights_dashboard"
@@ -233,8 +243,39 @@ internal fun InsightsDashboardScreen(
     var filter by remember { mutableStateOf<YearMonth?>(null) }
     var budgetCents by remember { mutableStateOf(0L) }
     var budgetText by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val aiPrefs = remember(context) { AiInsightsPreferences(context) }
+    var keywordRules by remember { mutableStateOf<List<InsightKeywordRuleEntity>>(emptyList()) }
+    var aiInsights by remember { mutableStateOf<List<AiInsightEntity>>(emptyList()) }
+    var awaitingReply by remember { mutableStateOf(aiPrefs.awaitingReply()) }
+    var extrasReload by remember { mutableIntStateOf(0) }
     val briefRecurring = remember(data.recurring) {
         data.recurring.map { InsightBriefRecurring(it.displayName, it.averageAmountCents) }
+    }
+
+    LaunchedEffect(refreshToken, extrasReload) {
+        awaitingReply = aiPrefs.awaitingReply()
+        val loaded = withContext(Dispatchers.IO) {
+            val dao = database.insightKeywordRuleDao()
+            var rules = dao.all()
+            if (rules.isEmpty()) {
+                DefaultInsightRules.builtIn.forEachIndexed { index, seed ->
+                    dao.save(
+                        InsightKeywordRuleEntity(
+                            label = seed.label,
+                            keywords = seed.keywords,
+                            colorHex = seed.colorHex,
+                            builtIn = true,
+                            createdAt = index.toLong()
+                        )
+                    )
+                }
+                rules = dao.all()
+            }
+            rules to database.aiInsightDao().all()
+        }
+        keywordRules = loaded.first
+        aiInsights = loaded.second
     }
 
     LaunchedEffect(refreshToken, loading) {
@@ -243,7 +284,7 @@ internal fun InsightsDashboardScreen(
         loadFailed = false
         try {
             val built = withContext(Dispatchers.IO) {
-                val transactions = database.transactionDao().visibleForUi()
+                val transactions = database.transactionDao().visibleForWalletBreakdown()
                 val categories = database.categoryDao().all()
                 InsightsAggregator.build(transactions, categories, transactions.size)
             }
@@ -321,6 +362,77 @@ internal fun InsightsDashboardScreen(
                     dashboard = d,
                     filter = filter,
                     budgetCents = effectiveBudget
+                )
+                val activeMonths = if (filter == null) d.months else listOf(filter!!)
+                NeedsWantsPanel(dashboard = d, months = activeMonths)
+                KeywordInsightsPanel(
+                    dashboard = d,
+                    months = activeMonths,
+                    rules = keywordRules,
+                    onAddRule = { label, keywords, color ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                database.insightKeywordRuleDao().save(
+                                    InsightKeywordRuleEntity(
+                                        label = label,
+                                        keywords = keywords,
+                                        colorHex = color,
+                                        createdAt = System.currentTimeMillis()
+                                    )
+                                )
+                            }
+                            extrasReload++
+                        }
+                    },
+                    onDeleteRule = { rule ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                database.insightKeywordRuleDao().delete(rule.id)
+                            }
+                            extrasReload++
+                        }
+                    }
+                )
+                AiAgentPanel(
+                    aiInsights = aiInsights,
+                    awaitingReply = awaitingReply,
+                    onAsk = {
+                        val activeRules = keywordRules
+                            .filter { it.enabled }
+                            .map { it.label to it.keywords }
+                        val prompt = AiInsightsPrompt.build(
+                            dashboard = d,
+                            filter = filter,
+                            rules = activeRules,
+                            swahili = Locale.getDefault().language == "sw"
+                        )
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.insights_ai_title))
+                            putExtra(Intent.EXTRA_TEXT, prompt)
+                        }
+                        val chooser = Intent.createChooser(
+                            send,
+                            context.getString(R.string.insights_ai_chooser_title)
+                        )
+                        aiPrefs.markAwaitingReply(prompt)
+                        try {
+                            context.startActivity(chooser)
+                            awaitingReply = true
+                        } catch (error: ActivityNotFoundException) {
+                            aiPrefs.consumeAwaitingReply()
+                            awaitingReply = false
+                            Log.w("PesaTrack", "No app available to receive AI insights prompt", error)
+                        }
+                    },
+                    onDeleteInsight = { insight ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                database.aiInsightDao().delete(insight.id)
+                            }
+                            extrasReload++
+                        }
+                    }
                 )
             }
         }

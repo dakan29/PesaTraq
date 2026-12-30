@@ -71,7 +71,7 @@ class SenderAllowlist @Inject constructor(@ApplicationContext private val contex
  * installs working without asking the user to re-add them.
  */
 internal val REQUIRED_SENDERS = setOf(
-    "KENYA POWER", "KPLC", "SAFARICOM", "PESA LINK", "EQUITEL"
+    "KENYA POWER", "KPLC", "SAFARICOM", "PESA LINK", "PESALINK", "EQUITEL", "LOOP"
 )
 
 private val BASE_DEFAULT_SENDERS = setOf(
@@ -79,7 +79,8 @@ private val BASE_DEFAULT_SENDERS = setOf(
     "EQUITYBANK", "EQUITY", "EQTY", "COOPBANK", "CO-OP BANK", "ABSA", "ABSABANK",
     "STANBIC", "NCBA", "DTB", "FAMILYBANK", "I&M", "STANCHART", "TALA",
     "BRANCH", "FULIZA", "MSHWARI", "M-SHWARI", "HF GROUP", "SIDIAN", "FAULU",
-    "ZENKA", "OKASH", "OPESA", "FINSA", "KASH", "PEZESHA"
+    "ZENKA", "OKASH", "OPESA", "FINSA", "KASH", "PEZESHA", "LOOP",
+    "PESALINK", "PESA LINK"
 )
 
 internal fun defaultFinancialSenders(): Set<String> = BASE_DEFAULT_SENDERS + REQUIRED_SENDERS
@@ -108,7 +109,8 @@ private val BANK_SENDER_ALIASES = listOf(
     setOf("DTB", "DTB BANK", "DIAMOND TRUST"),
     setOf("FAMILYBANK", "FAMILY BANK"),
     setOf("I&M", "I&M BANK", "IANDM", "IANDM BANK", "IANDMBANK"),
-    setOf("STANCHART", "STANDARD CHARTERED", "STANCHART BANK")
+    setOf("STANCHART", "STANDARD CHARTERED", "STANCHART BANK"),
+    setOf("PESALINK", "PESA LINK", "PESA LINK KENYA")
 )
 
 internal fun normalizeSender(address: String?): String? =

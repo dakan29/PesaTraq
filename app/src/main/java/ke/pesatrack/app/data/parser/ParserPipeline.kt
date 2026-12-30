@@ -3,6 +3,7 @@ package ke.pesatrack.app.data.parser
 class ParserPipeline(
     private val mpesaParser: MessageParser = MpesaParser(),
     private val airtelParser: MessageParser = AirtelParser(),
+    private val loopPesaLinkParser: MessageParser = LoopPesaLinkParser(),
     private val bankTemplateParser: MessageParser = BankTemplateParser(),
     private val bankCardParser: MessageParser = BankCardParser(),
     private val equityParser: MessageParser = EquityParser(),
@@ -15,6 +16,7 @@ class ParserPipeline(
         val parsers = listOf(
             mpesaParser,
             airtelParser,
+            loopPesaLinkParser,
             safaricomParser,
             kenyaPowerParser,
             bankTemplateParser,

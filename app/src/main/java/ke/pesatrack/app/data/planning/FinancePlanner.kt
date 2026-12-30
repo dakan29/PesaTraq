@@ -34,7 +34,9 @@ data class PlannerDebt(
     val balanceCents: Long,
     val annualRatePercent: Double,
     val minimumPaymentCents: Long,
-    val automatic: Boolean
+    val automatic: Boolean,
+    val lender: String = "",
+    val dueDayOfMonth: Int = 1
 )
 
 data class PlannerSnapshot(
@@ -142,7 +144,9 @@ object FinancePlanner {
                 balanceCents = it.balanceCents,
                 annualRatePercent = it.annualRatePercent,
                 minimumPaymentCents = it.minimumPaymentCents,
-                automatic = false
+                automatic = false,
+                lender = it.lender.orEmpty(),
+                dueDayOfMonth = it.dueDayOfMonth
             )
         } + automaticDebts.map {
             PlannerDebt(
@@ -151,7 +155,9 @@ object FinancePlanner {
                 balanceCents = it.outstandingCents,
                 annualRatePercent = 0.0,
                 minimumPaymentCents = 0L,
-                automatic = true
+                automatic = true,
+                lender = "",
+                dueDayOfMonth = 1
             )
         }
         val budgets = database.budgetDao().all()

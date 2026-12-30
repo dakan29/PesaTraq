@@ -1,0 +1,65 @@
+PesaTraQ 1.8 - Release Notes (English US)
+
+NEW IN 1.8
+----------
+• Search transactions — find entries in the ledger by merchant, person, note, category or reference.
+• Transaction time in statements — each transaction detail now shows the exact time, sender, SIM label and reference.
+• Custom keyword insights — create, edit and delete your own keyword rules to personalise Insights.
+• Safer updates — PesaTraQ saves and verifies an encrypted pre-update snapshot before installing an update, restores it at launch if needed, and deletes it only after a successful launch.
+• Itemized budgets — budget total is derived automatically from line items, with variable budget periods.
+• SMS permission during onboarding — the SMS access request now appears clearly in the first-run flow, with plain-language explanation.
+• Dual-SIM tracking — each transaction records its SIM, and you can rename SIMs in Settings.
+• Better M-PESA and wallet parsing — masked recipient names, till-to-till M-PESA payments, Loop wallet and PesaLink transfers are recognised.
+• Cleaner colour-coded UI — refreshed visual hierarchy across Home, Transactions, Budgets, Wallets and Insights.
+• Debt management and scheduled payout plans — add debts with lender and due day, compare payoff strategies, and schedule repeating payouts with reminders.
+• Airtel Money wallet balances — Airtel balances are included in wallet totals and net position.
+• Plain-language security copy — Settings explains app lock, encryption, backups and permissions in everyday language.
+• Needs vs wants chart — see wants your spending split between needs and wants on Insights.
+• Balance privacy — hide balances by default with a PIN/biometric reveal, and choose your default launch page (Home, Freedom, Transactions, Budgets, Wallets or Insights).
+• Persistent custom categories and options — custom categories, SIM names and preferences survive app updates.
+• AI-agent Insights flow — share an aggregate summary with an AI agent on your phone (no account numbers or personal names) and share the reply back to save it in PesaTraQ.
+
+IMPROVED
+--------
+• Transaction detail includes exact time, sender, SIM and reference.
+• Budgets support itemized line items and variable periods as well as category budgets.
+• Insights now includes needs vs wants, customizable keyword insights and the AI-agent share flow.
+• Settings adds default launch page, balance hiding, SIM rename, custom categories and clearer security copy.
+• Website updated with SEO and agentic-search copy, sitemap, robots, llms.txt and llms-full.txt.
+• Includes everything from 1.7: app lock, privacy-aware home widget, share-to-PesaTraQ import, launcher shortcuts and subtle haptics.
+
+DEFAULTS & SETTINGS
+-------------------
+• App lock remains on by default when the device has a secure screen lock.
+• Balances can be hidden with a PIN/biometric reveal; choose your default launch page in Settings.
+• Custom categories, SIM names and other options persist across updates.
+• Money is stored as exact Long cents (KES totals); foreign currency is never converted.
+• Dates, months, days and hours follow Africa/Nairobi.
+• English (en-US) and Kiswahili (sw-KE) string parity; light/dark themes; 200% font support.
+• Canvas charts show tap-to-view captions.
+
+PERMISSIONS
+-----------
+• SMS (optional) — requested during onboarding; reads allowlisted financial senders and processes new transaction alerts.
+• Notifications (optional) — budget, money and scheduled payout reminders.
+• Direct APK build: Internet — used only for GitHub update checks and approved APK downloads; REQUEST_INSTALL_PACKAGES — used only to open Android's installer for a verified update.
+• Google Play build: no Internet or install-packages permission; Google Play delivers updates.
+
+FEEDBACK
+--------
+• Email: dakan29@yahoo.com
+• Subject: PesaTraQ wish list
+
+UPGRADE NOTES
+-------------
+• From 1.7 or newer: Data is preserved automatically — install 1.8 over 1.7. PesaTraQ also saves an encrypted snapshot before update hand-off and verifies it at launch.
+• From 1.0: Create an encrypted backup in 1.0 (Settings → Create encrypted backup), uninstall, install 1.8, then restore.
+• From any 1.1+ version: No uninstall needed; install over the existing version.
+
+TRACK CHANGES
+-------------
+• versionName: 1.8
+• versionCode: 9
+• Release key: PesaTraQ release signing key (v2/v3 signatures, non-debuggable)
+• APKs: Universal and arm64-only for GitHub distribution; updated sizes and SHA-256 in builds/README.md.
+• Play AAB: app-play.aab (signed, Play-compliant; GitHub updater, INTERNET/REQUEST_INSTALL_PACKAGES, package-archive query and update FileProvider removed from merged manifest).

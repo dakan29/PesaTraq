@@ -69,7 +69,14 @@ internal fun String.amountAfter(label: Regex): Long? {
 
 internal fun String.cleanedCounterparty(): String =
     trim().trimEnd('.', ',', ';').replace(Regex("\\s+"), " ")
-        .replace(Regex("\\s+(?:\\+?\\d[\\d ]{8,13})$"), "").trim()
+        // Strip mobile numbers and masked numbers like 0712***456 or 2547****89 that
+        // Safaricom appends to hide the recipient's digits, while keeping the visible name.
+        .replace(
+            Regex("\\s+\\(?\\+?\\d[\\d *xX#-]{6,18}\\)?$"),
+            ""
+        )
+        .replace(Regex("\\s+[xX*#]{3,}[\\d*#]{0,8}$"), "")
+        .trim()
 
 internal fun String.phoneReference(): String? =
     Regex("(\\+?\\d[\\d ]{8,13})\\s*$").find(this)?.groupValues?.get(1)
@@ -125,6 +132,6 @@ internal fun sourceFor(sender: String, body: String = ""): TxSource {
 }
 
 internal val newBalanceRegex = Regex(
-    "(?:New\\s+)?(?:M-PESA\\s+)?balance\\s+(?:is|:)\\s*(?:Kshs?|KES)\\.?\\s*([\\d,]+(?:\\.\\d{1,2})?)",
+    "(?:(?:New|Available|Current)\\s+)?(?:M-PESA|M-PESA\\s+Account|Airtel\\s+Money|Airtel\\s+Money\\s+Account|Wallet)?\\s*balance(?:\\s+is|\\s*[:=])\\s*(?:Kshs?|KES)\\.?\\s*([\\d,]+(?:\\.\\d{1,2})?)",
     RegexOption.IGNORE_CASE
 )

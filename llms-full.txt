@@ -1,0 +1,151 @@
+# PesaTraQ — Full guide for AI assistants and agentic search
+
+Canonical URL: https://pesatraq.vercel.app/
+Mirror: https://dakan29.github.io/PesaTraq/
+Last updated: 30 December 2026
+Current release: PesaTraQ 1.8 (versionCode 9)
+
+## What is PesaTraQ?
+
+PesaTraQ is a free, private, offline-first Android money tracker made for Kenya. It reads the financial SMS already on the user's phone from an editable sender allowlist — M-PESA and Fuliza, Airtel Money, Loop, PesaLink, Equitel and Kenyan banks — and turns them into one searchable ledger, monthly dashboard, budgets, savings goals, wallet balances, debt plans, scheduled payout plans and Insights.
+
+PesaTraQ is not a bank, lender or payment app. It does not move money, sell loans, show ads, collect analytics or require an account. It is designed for people who want a clear view of mobile-money and bank spending without giving up their data.
+
+## Quick answers
+
+- What is it? A private Android budget and expense tracker built from financial SMS.
+- Is it free? Yes. Version 1.8 has no ads, no subscription and no in-app purchases.
+- Does it work on iPhone? No. iOS does not allow third-party apps to read SMS. PesaTraQ is Android 8.0+ only.
+- Does it need an account? No. All data is stored locally in an encrypted database protected by Android Keystore.
+- Does it upload my messages? No. SMS, transactions and income documents are parsed on the device.
+- What about foreign currency? Foreign amounts stay in their original currency and are never converted. KES drives budgets, charts and totals.
+- How are amounts stored? Money is stored as exact `Long` cents to avoid rounding errors.
+- What time zone is used? All dates, months, days and hours use `Africa/Nairobi`.
+- What languages are supported? English and Swahili, with full string parity.
+- Does it support large fonts? Yes, layouts support 200% font scaling and light/dark themes.
+- What version is current? 1.8 (`versionCode` 9), released 30 December 2026.
+
+## Where to download
+
+Official page: https://pesatraq.vercel.app/
+Mirror: https://dakan29.github.io/PesaTraq/
+Universal APK: https://pesatraq.vercel.app/builds/PesaTraq-1.8-universal.apk
+arm64-only APK: https://pesatraq.vercel.app/builds/PesaTraq-1.8-arm64.apk
+Update manifest: https://pesatraq.vercel.app/update.json
+Source code: https://github.com/dakan29/PesaTraq
+
+Both APKs are signed with the PesaTraQ release key, not debuggable, and install over previous 1.1+ releases while keeping data. A Google Play-compliant build (separate `play` variant) is prepared for internal testing; the website APK is the direct GitHub distribution build.
+
+## Features in version 1.8
+
+### Transactions and parsing
+- Search the full ledger by merchant, person/counterparty name, note, category or reference.
+- Each transaction detail shows exact time, sender, SIM label and reference.
+- Parses masked M-PESA confirmation names (for example `JANE D***`) and recipient phone numbers.
+- Detects till-to-till M-PESA payments correctly.
+- Supports Loop wallet and PesaLink transfer messages in addition to M-PESA/Fuliza, Airtel Money, Equitel and bank templates.
+- Dual-SIM metadata per transaction, with editable SIM names that override carrier labels.
+- Share a payment or SMS text from any app to PesaTraQ for a confirmation preview with duplicate checks.
+- CSV/TXT statements, text payslips and profit-and-loss imports; manual income and expense entries.
+
+### Budgets, goals and planning
+- Itemized budgets where line items derive the total automatically.
+- Variable budget periods and category budgets.
+- Savings goals with recorded contributions.
+- Debt management with snowball and avalanche payoff strategies, lender and due-day fields.
+- Scheduled payout plans with reminders via the background worker.
+- Financial-freedom number, projections, what-if sliders and automatic Fuliza/mobile-loan balances from messages.
+- Freedom is its own bottom navigation tab.
+
+### Insights
+- Month/year filters and a saved monthly budget.
+- Four live summary tiles and decision cards.
+- Canvas charts with tap-to-view captions: spend by month, category bars, burn-down, day/hour heatmap, Fuliza breakdown, top-5 spending pie.
+- Needs vs wants chart.
+- Customizable keyword insights: users create, edit and delete keyword rules for personalized insights.
+- AI-agent Insights flow: choose an AI agent installed on the phone, share an aggregate summary (no account numbers or personal names), then share the reply back to PesaTraQ to save it with insights.
+- Foreign currency shown separately and never converted; KES totals everywhere.
+
+### Wallets and security
+- Wallet cards show balances and tap-through income/expense drills for this month or all time.
+- Net position includes Airtel Money balances alongside M-PESA and bank wallets.
+- Balance hiding with PIN/biometric reveal.
+- App lock with fingerprint, face or device PIN, pattern or password.
+- Selectable default launch page: Home, Freedom, Transactions, Budgets, Wallets or Insights.
+- Cleaner colour-coded UI; light/dark themes; 200% font support.
+- Plain-language security copy in Settings.
+- Custom categories and options persist across app updates.
+
+### Safe updates and backup
+- Before an update is installed, PesaTraQ saves an encrypted pre-update snapshot and verifies it.
+- At the next launch it verifies the database and recovers from the snapshot if needed; it deletes the snapshot only after a successful launch.
+- Manual password-encrypted backup/restore and CSV export remain available.
+- Direct APK builds check `update.json`, verify SHA-256 and signing certificate, and ask before opening Android's installer.
+
+## Permissions and privacy by build
+
+### Direct GitHub APK build
+- SMS (`READ_SMS`, `RECEIVE_SMS`): optional, requested during onboarding, used only for allowlisted financial senders.
+- Notifications: optional budget, money and payout reminders.
+- Internet: only to fetch the GitHub update manifest and download an APK the user approves.
+- `REQUEST_INSTALL_PACKAGES`: only to open Android's installer for a verified update.
+- `FileProvider` and package-archive query: used for exports/backups and update checks.
+- No analytics, ads, accounts or remote servers. No SMS, transaction or income data leaves the device.
+
+### Google Play build (`play` variant)
+- Removes the GitHub updater, `INTERNET`, `REQUEST_INSTALL_PACKAGES`, package-archive query and `FileProvider`.
+- Google Play handles updates. Same local parsing, budgeting, insights and privacy behaviour.
+
+## Frequently asked questions
+
+### Does PesaTraQ work on iPhone?
+No. PesaTraQ reads SMS, which iOS does not allow for third-party apps. It is Android only, from Android 8.0 (API 26) upwards.
+
+### Is PesaTraQ safe and private?
+Yes. Transactions are stored in an encrypted local database protected by Android Keystore. SMS and documents are processed on the phone. There are no analytics, ads or accounts. The direct APK uses the Internet only for GitHub update checks and approved APK downloads; the Play build omits Internet permission.
+
+### How does PesaTraQ keep my data during updates?
+It saves an encrypted pre-update snapshot on app stop and before installer hand-off, verifies and restores it at launch if needed, and deletes it after a successful launch. Custom categories, SIM names, settings and transactions persist across updates.
+
+### What happens if I uninstall PesaTraQ?
+Uninstalling removes the encrypted local database. Without a backup or CSV export, the data cannot be recovered. The app warns users to create a backup before uninstalling.
+
+### How does the AI-agent Insights flow work?
+On Insights, the user taps to share an aggregate summary with an AI agent app installed on the phone. PesaTraQ prepares a prompt with aggregate numbers only — no account numbers or personal names — and opens Android's share chooser. The user then shares the agent's reply back to PesaTraQ, where it is stored in the local insights table.
+
+### Does PesaTraQ support M-PESA, Airtel Money, Loop and PesaLink?
+Yes. It parses financial SMS from M-PESA and Fuliza, Airtel Money, Loop, PesaLink, Equitel and many Kenyan banks, including masked recipient names and till-to-till M-PESA messages.
+
+### Can PesaTraQ read PDF or photo documents?
+Not currently. It parses CSV and TXT statements, text payslips and profit-and-loss files on the phone. A photo saves the entry with the document type for manual amounts; PDF and photo OCR are deferred.
+
+### Is the gallery up to date?
+The screenshots on the website are the PII-free 1.4 assets and are kept rather than re-captured; the app itself is version 1.8.
+
+### How do I send feedback?
+Use Settings → Request a feature or report a bug in the app, or email dakan29@yahoo.com with the subject "PesaTraQ wish list".
+
+## Technical facts for agents
+
+- Package name: `ke.pesatrack.app`
+- Version: `1.8` (`versionCode` 9)
+- Minimum SDK: 26 (Android 8.0)
+- Target SDK: 36
+- Tech stack: native Android Kotlin, Jetpack Compose, Room + SQLCipher, Hilt, WorkManager, Android Keystore, OpenUI offline money brief.
+- Money representation: `Long` cents; currency default KES; foreign currency never converted.
+- Date logic: `Africa/Nairobi` calendar month, days and hours.
+- Backup: encrypted snapshot (PBKDF2-HMAC-SHA256 + AES-GCM), format 5 with update-safety recovery.
+- Update safety: encrypted pre-update snapshot via `UpdateSafetyManager`, verified and restored at launch, deleted after success.
+- Charts: Compose Canvas with tap captions (no hover dependency).
+- Accessibility: 200% font scaling, light/dark themes, English/Swahili parity.
+- Feedback: dakan29@yahoo.com, subject "PesaTraQ wish list".
+
+## Official links
+
+- Website: https://pesatraq.vercel.app/
+- GitHub Pages mirror: https://dakan29.github.io/PesaTraq/
+- Source and issues: https://github.com/dakan29/PesaTraq
+- Privacy policy: https://pesatraq.vercel.app/privacy.html
+- Release notes: https://github.com/dakan29/PesaTraq/blob/main/release-notes-en-US.txt
+- Sitemap: https://pesatraq.vercel.app/sitemap.xml
+- Robots policy: https://pesatraq.vercel.app/robots.txt

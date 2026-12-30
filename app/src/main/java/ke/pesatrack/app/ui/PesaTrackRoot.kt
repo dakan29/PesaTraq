@@ -5,10 +5,16 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import androidx.biometric.BiometricPrompt
+import androidx.fragment.app.FragmentActivity
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
+import kotlinx.coroutines.delay
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
@@ -116,8 +122,19 @@ import ke.pesatrack.app.R
 import ke.pesatrack.app.AppLaunchKind
 import ke.pesatrack.app.AppLaunchRequest
 import ke.pesatrack.app.BuildConfig
+import ke.pesatrack.app.data.backup.BackupRepository
 import ke.pesatrack.app.data.backup.EncryptedTransactionBackup
-import ke.pesatrack.app.data.backup.BackupSnapshot
+import ke.pesatrack.app.data.backup.UpdateRecoveryResult
+import ke.pesatrack.app.data.backup.UpdateSafetyManager
+import ke.pesatrack.app.data.db.AiInsightEntity
+import ke.pesatrack.app.data.db.BudgetItemEntity
+import ke.pesatrack.app.data.db.DbKeyProvider
+import ke.pesatrack.app.data.db.InsightKeywordRuleEntity
+import ke.pesatrack.app.data.db.PayoutPlanEntity
+import ke.pesatrack.app.data.planning.PayoutPlanManager
+import ke.pesatrack.app.data.settings.AppSettingsState
+import ke.pesatrack.app.data.settings.LaunchPage
+import ke.pesatrack.app.data.sms.SimLabelStore
 import ke.pesatrack.app.data.db.AppDatabase
 import ke.pesatrack.app.data.db.AlertStateEntity
 import ke.pesatrack.app.data.db.BudgetEntity
@@ -236,19 +253,32 @@ fun PesaTrackRoot(
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val onboardingState = remember(context) { OnboardingState(context) }
+    val appSettingsState = remember(context) { AppSettingsState(context) }
+    val updateSafetyManager = remember(context) { UpdateSafetyManager(context, DbKeyProvider(context)) }
+    val payoutPlanManager = remember(context) { PayoutPlanManager(context) }
+    val defaultLaunchPage by appSettingsState.defaultLaunchPage.collectAsState(initial = null)
+    val hideBalancesByDefault by appSettingsState.hideBalancesByDefault.collectAsState(initial = true)
+    var balancesRevealed by remember { mutableStateOf(false) }
     var onboardingComplete by remember { mutableStateOf<Boolean?>(null) }
     var pendingAddExpense by remember { mutableStateOf(false) }
     var shareImportState by remember { mutableStateOf<SharedImportUiState?>(null) }
     var shareSaving by remember { mutableStateOf(false) }
 
-    DisposableEffect(lifecycleOwner, widgetUpdater) {
+    DisposableEffect(lifecycleOwner, widgetUpdater, onboardingComplete) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
+                balancesRevealed = false
                 scope.launch(Dispatchers.IO) {
                     try {
                         widgetUpdater.updateAll()
                     } catch (error: Exception) {
                         Log.e("PesaTrack", "Could not refresh home-screen widget", error)
+                    }
+                    if (onboardingComplete == true) {
+                        // Keep an encrypted copy of the latest local data while the app is
+                        // closed for a Google Play update. The next launch verifies or
+                        // restores it, then deletes the copy.
+                        updateSafetyManager.saveBeforeUpdate(database, senderAllowlist, budgetNotifications)
                     }
                 }
             }
@@ -257,17 +287,67 @@ fun PesaTrackRoot(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(Unit) {
+        val result = withContext(Dispatchers.IO) {
+            updateSafetyManager.verifyAndRecover(database, senderAllowlist, budgetNotifications)
+        }
+        when (result) {
+            UpdateRecoveryResult.RESTORED -> {
+                refreshToken++
+                snackbar.showSnackbar(resources.getString(R.string.update_recovery_restored))
+            }
+            UpdateRecoveryResult.FAILED -> {
+                Log.w("PesaTrack", "Update safety snapshot could not be verified")
+            }
+            else -> Unit
+        }
+        withContext(Dispatchers.IO) {
+            runCatching { payoutPlanManager.refreshAndNotify(database) }
+        }
+    }
+
+    fun revealBalances() {
+        if (!AppLockAuthenticator.canAuthenticate(context)) {
+            balancesRevealed = true
+            return
+        }
+        val activity = context.findFragmentActivityForReveal()
+        if (activity == null) {
+            balancesRevealed = true
+            return
+        }
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(resources.getString(R.string.balance_reveal_title))
+            .setSubtitle(resources.getString(R.string.balance_reveal_subtitle))
+            .setAllowedAuthenticators(AppLockAuthenticator.allowedAuthenticators())
+            .setConfirmationRequired(false)
+            .build()
+        BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(
+                    result: BiometricPrompt.AuthenticationResult
+                ) {
+                    balancesRevealed = true
+                }
+            }
+        ).authenticate(promptInfo)
+    }
+
     LaunchedEffect(onboardingState) {
         onboardingComplete = onboardingState.isComplete()
     }
 
-    val updateChecker = remember(context) { UpdateChecker(context) }
+    val updateChecker = remember(context) { if (BuildConfig.PLAY_BUILD) null else UpdateChecker(context) }
     var startupUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
 
     // Check once per launch. Failures stay silent so the app remains usable offline.
+    // Play builds skip the GitHub APK check entirely; Google Play handles updates.
     LaunchedEffect(updateChecker) {
-        val result = updateChecker.check()
-        if (result is UpdateCheckResult.Available && !updateChecker.isDeclined(result.info.versionCode)) {
+        val checker = updateChecker ?: return@LaunchedEffect
+        val result = checker.check()
+        if (result is UpdateCheckResult.Available && !checker.isDeclined(result.info.versionCode)) {
             startupUpdate = result.info
         }
     }
@@ -343,6 +423,7 @@ fun PesaTrackRoot(
                 }
                 try {
                     alertNotifications.notifyActive(database)
+                    payoutPlanManager.refreshAndNotify(database)
                 } catch (error: Exception) {
                     Log.e("PesaTrack", "Could not check money alerts", error)
                 }
@@ -436,11 +517,30 @@ fun PesaTrackRoot(
                 onLaunchConsumed(request.id)
             }
             AppLaunchKind.SHARE_TEXT -> {
-                shareImportState = SharedImportUiState.Loading
-                val preview = withContext(Dispatchers.IO) {
-                    sharedImportCoordinator.preview(request.sharedText.orEmpty())
+                val sharedText = request.sharedText.orEmpty()
+                val aiPrefs = ke.pesatrack.app.data.settings.AiInsightsPreferences(context)
+                if (aiPrefs.awaitingReply() && sharedText.isNotBlank()) {
+                    val prompt = aiPrefs.consumeAwaitingReply().orEmpty()
+                    withContext(Dispatchers.IO) {
+                        database.aiInsightDao().save(
+                            AiInsightEntity(
+                                prompt = prompt,
+                                response = sharedText.trim(),
+                                createdAt = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    navigateToTab("insights")
+                    refreshToken++
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    snackbar.showSnackbar(resources.getString(R.string.insights_ai_reply_saved))
+                } else {
+                    shareImportState = SharedImportUiState.Loading
+                    val preview = withContext(Dispatchers.IO) {
+                        sharedImportCoordinator.preview(sharedText)
+                    }
+                    shareImportState = preview.toUiState()
                 }
-                shareImportState = preview.toUiState()
                 onLaunchConsumed(request.id)
             }
         }
@@ -460,6 +560,12 @@ fun PesaTrackRoot(
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                 CenterProgress()
             }
+        }
+        return
+    }
+    if (defaultLaunchPage == null) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+            CenterProgress()
         }
         return
     }
@@ -500,7 +606,7 @@ fun PesaTrackRoot(
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = "home",
+            startDestination = defaultLaunchPage?.route ?: "home",
             modifier = Modifier.padding(padding)
         ) {
             composable("home") {
@@ -516,7 +622,9 @@ fun PesaTrackRoot(
                     onTransactions = { navController.navigate("transactions") },
                     onCategory = { categoryId ->
                         navController.navigate("transactions?categoryId=$categoryId")
-                    }
+                    },
+                    balancesHidden = hideBalancesByDefault && !balancesRevealed,
+                    onRevealBalances = ::revealBalances
                 )
             }
             composable("income") {
@@ -600,7 +708,14 @@ fun PesaTrackRoot(
                 )
             }
             composable("wallets") {
-                WalletsScreen(data, loading, database, refreshToken) { navController.popBackStack() }
+                WalletsScreen(
+                    data = data,
+                    loading = loading,
+                    database = database,
+                    refreshToken = refreshToken,
+                    balancesHidden = hideBalancesByDefault && !balancesRevealed,
+                    onRevealBalances = ::revealBalances
+                ) { navController.popBackStack() }
             }
             composable(
                 route = "transactions?categoryId={categoryId}",
@@ -650,17 +765,28 @@ fun PesaTrackRoot(
                     database = database,
                     onImport = ::requestSmsImport,
                     onRefresh = { refreshToken++ },
-                    onCheckUpdates = { navController.navigate("update") },
+                    onCheckUpdates = if (BuildConfig.PLAY_BUILD) null else ({ navController.navigate("update") }),
                     appLockState = appLockState,
                     widgetPreferences = widgetPreferences,
                     widgetUpdater = widgetUpdater
                 )
             }
-            composable("update") {
-                UpdateScreen(
-                    checker = updateChecker,
-                    onBack = { navController.popBackStack() }
-                )
+            updateChecker?.let { checker ->
+                composable("update") {
+                    UpdateScreen(
+                        checker = checker,
+                        onBack = { navController.popBackStack() },
+                        onBeforeInstall = {
+                            withContext(Dispatchers.IO) {
+                                updateSafetyManager.saveBeforeUpdate(
+                                    database,
+                                    senderAllowlist,
+                                    budgetNotifications
+                                )
+                            }
+                        }
+                    )
+                }
             }
         }
     }
@@ -677,7 +803,7 @@ fun PesaTrackRoot(
         )
     }
 
-    startupUpdate?.let { info ->
+    if (!BuildConfig.PLAY_BUILD) startupUpdate?.let { info ->
         AlertDialog(
             onDismissRequest = { startupUpdate = null },
             title = {
@@ -695,7 +821,7 @@ fun PesaTrackRoot(
             dismissButton = {
                 TextButton(
                     onClick = {
-                        updateChecker.decline(info.versionCode)
+                        updateChecker?.decline(info.versionCode)
                         startupUpdate = null
                     }
                 ) { Text(stringResource(R.string.update_later)) }
@@ -715,7 +841,9 @@ private fun HomeScreen(
     onIncome: () -> Unit,
     onWallets: () -> Unit,
     onTransactions: () -> Unit,
-    onCategory: (Long) -> Unit
+    onCategory: (Long) -> Unit,
+    balancesHidden: Boolean,
+    onRevealBalances: () -> Unit
 ) {
     ScreenColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -754,7 +882,11 @@ private fun HomeScreen(
                 }
             }
         } else {
-            WalletCard(data.wallet)
+            WalletCard(
+                wallet = data.wallet,
+                hidden = balancesHidden,
+                onReveal = onRevealBalances
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SummaryTile(
                     title = stringResource(R.string.income),
@@ -762,17 +894,20 @@ private fun HomeScreen(
                     iconRes = R.drawable.ic_arrow_downward,
                     positive = true,
                     onClick = onIncome,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    hidden = balancesHidden
                 )
                 SummaryTile(
                     title = stringResource(R.string.expenses),
                     cents = data.summary.expenseCents,
                     iconRes = R.drawable.ic_arrow_upward,
                     positive = false,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    hidden = balancesHidden,
+                    onClick = onRevealBalances
                 )
             }
-            NetCard(data.summary)
+            NetCard(data.summary, balancesHidden)
             OutlinedButton(onClick = onWallets, modifier = Modifier.fillMaxWidth()) {
                 Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.wallet_breakdown), Modifier.padding(start = 8.dp))
@@ -828,6 +963,8 @@ private fun WalletsScreen(
     loading: Boolean,
     database: AppDatabase,
     refreshToken: Int,
+    balancesHidden: Boolean,
+    onRevealBalances: () -> Unit,
     onBack: () -> Unit
 ) {
     var allTime by remember { mutableStateOf(false) }
@@ -881,6 +1018,8 @@ private fun WalletsScreen(
             categories = data.categories,
             loading = loading || (allTime && allTimeLoading),
             allTime = allTime,
+            balancesHidden = balancesHidden,
+            onRevealBalances = onRevealBalances,
             onPeriodChange = { allTime = it },
             onBack = { selectedWallet = null }
         )
@@ -914,6 +1053,25 @@ private fun WalletsScreen(
                     Modifier.padding(MaterialTheme.spacing.medium)
                 )
             }
+            balancesHidden -> Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(MaterialTheme.spacing.medium),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.balance_hidden_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        stringResource(R.string.balance_hidden_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = onRevealBalances) {
+                        Text(stringResource(R.string.balance_reveal))
+                    }
+                }
+            }
             else -> {
                 WalletCombinedCard(totalIncome, totalExpense)
                 summaries.forEach { totals ->
@@ -933,6 +1091,8 @@ private fun WalletDetailScreen(
     categories: List<CategoryEntity>,
     loading: Boolean,
     allTime: Boolean,
+    balancesHidden: Boolean,
+    onRevealBalances: () -> Unit,
     onPeriodChange: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
@@ -973,7 +1133,18 @@ private fun WalletDetailScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        WalletSummaryRows(incomeCents, expenseCents)
+                        if (balancesHidden) {
+                            Text(
+                                stringResource(R.string.balance_hidden_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = onRevealBalances) {
+                                Text(stringResource(R.string.balance_reveal))
+                            }
+                        } else {
+                            WalletSummaryRows(incomeCents, expenseCents)
+                        }
                     }
                 }
             }
@@ -1210,9 +1381,14 @@ private fun ImportProgress(importing: Boolean, processed: Int, total: Int) {
 }
 
 @Composable
-private fun WalletCard(wallet: WalletSnapshot) {
+private fun WalletCard(
+    wallet: WalletSnapshot,
+    hidden: Boolean = false,
+    onReveal: (() -> Unit)? = null
+) {
     if (!wallet.hasData) return
     val net = wallet.netPositionCents ?: return
+    val masks = hidden
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -1225,12 +1401,20 @@ private fun WalletCard(wallet: WalletSnapshot) {
                 Icon(painterResource(R.drawable.ic_wallet), contentDescription = null, Modifier.size(20.dp))
                 Text(
                     stringResource(R.string.wallet_title),
-                    Modifier.padding(start = 8.dp),
+                    Modifier.padding(start = 8.dp).weight(1f),
                     style = MaterialTheme.typography.titleSmall
                 )
+                if (masks && onReveal != null) {
+                    TextButton(onClick = onReveal) {
+                        Text(
+                            stringResource(R.string.balance_reveal),
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
+                }
             }
             Text(
-                formatMoney(net),
+                if (masks) "••••" else formatMoney(net),
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -1244,9 +1428,24 @@ private fun WalletCard(wallet: WalletSnapshot) {
                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                WalletStat(stringResource(R.string.wallet_balance), wallet.mpesaBalanceCents)
+                WalletStat(
+                    stringResource(R.string.wallet_balance),
+                    if (masks) null else wallet.mpesaBalanceCents,
+                    masked = masks
+                )
+                if (wallet.airtelBalanceCents != null) {
+                    WalletStat(
+                        stringResource(R.string.wallet_airtel_balance),
+                        if (masks) null else wallet.airtelBalanceCents,
+                        masked = masks
+                    )
+                }
                 if (wallet.fulizaOwedCents > 0L) {
-                    WalletStat(stringResource(R.string.fuliza_owed), wallet.fulizaOwedCents)
+                    WalletStat(
+                        stringResource(R.string.fuliza_owed),
+                        if (masks) null else wallet.fulizaOwedCents,
+                        masked = masks
+                    )
                 }
             }
         }
@@ -1254,7 +1453,7 @@ private fun WalletCard(wallet: WalletSnapshot) {
 }
 
 @Composable
-private fun WalletStat(label: String, cents: Long?) {
+private fun WalletStat(label: String, cents: Long?, masked: Boolean = false) {
     Column {
         Text(
             label,
@@ -1262,7 +1461,7 @@ private fun WalletStat(label: String, cents: Long?) {
             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
         )
         Text(
-            cents?.let(::formatMoney) ?: "—",
+            if (masked) "••••" else cents?.let(::formatMoney) ?: "—",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
@@ -1276,7 +1475,8 @@ private fun SummaryTile(
     @DrawableRes iconRes: Int,
     positive: Boolean,
     modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    hidden: Boolean = false
 ) {
     val accent = if (positive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     Card(
@@ -1298,7 +1498,7 @@ private fun SummaryTile(
                 )
             }
             Text(
-                formatMoney(cents),
+                if (hidden) "••••" else formatMoney(cents),
                 Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
@@ -1309,7 +1509,7 @@ private fun SummaryTile(
 }
 
 @Composable
-private fun NetCard(summary: PeriodSummary) {
+private fun NetCard(summary: PeriodSummary, hidden: Boolean = false) {
     val net = summary.incomeCents - summary.expenseCents
     Card(Modifier.fillMaxWidth()) {
         Row(
@@ -1326,7 +1526,7 @@ private fun NetCard(summary: PeriodSummary) {
                 )
             }
             Text(
-                formatMoney(net),
+                if (hidden) "••••" else formatMoney(net),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = if (net < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
@@ -1371,8 +1571,12 @@ private fun TopSpendingCard(spending: List<CategorySpend>, totalCents: Long) {
 
 @Composable
 private fun OnboardingScreen(onContinue: () -> Unit) {
+    val context = LocalContext.current
+    val smsPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ -> onContinue() }
     Column(
-        Modifier.fillMaxSize().padding(28.dp),
+        Modifier.fillMaxSize().padding(28.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Center
     ) {
         Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.headlineLarge)
@@ -1381,13 +1585,46 @@ private fun OnboardingScreen(onContinue: () -> Unit) {
             Modifier.padding(top = 12.dp),
             style = MaterialTheme.typography.bodyLarge
         )
-        Text(
-            stringResource(R.string.onboarding_privacy),
-            Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
-            Text(stringResource(R.string.get_started))
+        Card(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(R.string.onboarding_privacy_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    stringResource(R.string.onboarding_privacy),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    stringResource(R.string.onboarding_security_plain),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Button(
+            onClick = {
+                if (ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.READ_SMS
+                    ) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    onContinue()
+                } else {
+                    smsPermission.launch(
+                        arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 24.dp)
+        ) {
+            Text(stringResource(R.string.onboarding_allow_sms))
+        }
+        TextButton(
+            onClick = onContinue,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.onboarding_skip_sms))
         }
     }
 }
@@ -1422,6 +1659,9 @@ private fun TransactionsScreen(
         mutableStateOf<Pair<TransactionEntity, CategoryEntity>?>(null)
     }
     var search by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<TransactionEntity>?>(null) }
+    var searchLoading by remember { mutableStateOf(false) }
+    var selectedSim by remember { mutableStateOf<String?>(null) }
     var selectedCategoryId by remember(initialCategoryId) { mutableStateOf(initialCategoryId) }
     var showAddExpense by remember { mutableStateOf(false) }
     LaunchedEffect(openAddExpense) {
@@ -1442,13 +1682,29 @@ private fun TransactionsScreen(
         }
         transactionsLoading = false
     }
-    val visibleTransactions = remember(allTransactions, search, selectedCategoryId) {
+    LaunchedEffect(search, refreshToken) {
         val query = search.trim()
-        allTransactions.filter { transaction ->
-            (query.isBlank() || transaction.counterparty.contains(query, ignoreCase = true) ||
-                transaction.note.contains(query, ignoreCase = true) ||
-                transaction.reference.orEmpty().contains(query, ignoreCase = true)) &&
-                (selectedCategoryId == null || transaction.categoryId == selectedCategoryId)
+        if (query.isBlank()) {
+            searchResults = null
+            searchLoading = false
+        } else {
+            searchLoading = true
+            delay(250)
+            searchResults = withContext(Dispatchers.IO) {
+                database.transactionDao().searchVisible(query)
+            }
+            searchLoading = false
+        }
+    }
+    val simLabels = remember(allTransactions) {
+        allTransactions.mapNotNull { it.simLabel?.takeIf(String::isNotBlank) }.distinct().sorted()
+    }
+    val visibleTransactions = remember(allTransactions, searchResults, search, selectedCategoryId, selectedSim) {
+        val query = search.trim()
+        val source = if (query.isBlank()) allTransactions else searchResults.orEmpty()
+        source.filter { transaction ->
+            (selectedCategoryId == null || transaction.categoryId == selectedCategoryId) &&
+                (selectedSim == null || transaction.simLabel == selectedSim)
         }
     }
     LazyColumn(
@@ -1475,6 +1731,28 @@ private fun TransactionsScreen(
                 singleLine = true
             )
         }
+        if (simLabels.isNotEmpty()) {
+            item(key = "sim_filter") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = selectedSim == null,
+                        onClick = { selectedSim = null },
+                        label = { Text(stringResource(R.string.sim_all)) }
+                    )
+                    simLabels.forEach { label ->
+                        FilterChip(
+                            selected = selectedSim == label,
+                            onClick = { selectedSim = if (selectedSim == label) null else label },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        }
         val categoryFilterId = selectedCategoryId
         if (categoryFilterId != null) {
             item(key = "category_filter") {
@@ -1498,7 +1776,8 @@ private fun TransactionsScreen(
             }
         }
         when {
-            transactionsLoading || loading -> item { CenterProgress() }
+            transactionsLoading || loading || (search.isNotBlank() && searchLoading && searchResults == null) ->
+                item { CenterProgress() }
             allTransactions.isEmpty() -> item { Text(stringResource(R.string.transactions_empty_title)) }
             visibleTransactions.isEmpty() -> item { Text(stringResource(R.string.no_matching_transactions)) }
             else -> items(visibleTransactions, key = { it.id }) { transaction ->
@@ -1773,8 +2052,38 @@ private fun CategoryPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.change_category)) },
         text = {
-            Column(Modifier.height(360.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.height(420.dp).verticalScroll(rememberScrollState())) {
                 Text(transaction.counterparty, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    formatMoney(transaction.amountCents + transaction.feeCents, transaction.currency),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    stringResource(R.string.transaction_time, formatDate(transaction.timestamp)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    stringResource(R.string.transaction_sender, transaction.sender),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                transaction.simLabel?.takeIf(String::isNotBlank)?.let { label ->
+                    Text(
+                        stringResource(R.string.transaction_sim, label),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                transaction.reference?.takeIf(String::isNotBlank)?.let { ref ->
+                    Text(
+                        stringResource(R.string.transaction_reference, ref),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 categories.forEach { category ->
                     TextButton(onClick = { onSelect(category) }, Modifier.fillMaxWidth()) {
                         Text(category.localizedName(), Modifier.fillMaxWidth())
@@ -1840,8 +2149,9 @@ private fun TransactionRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val simSuffix = transaction.simLabel?.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
                 Text(
-                    "$category · ${formatDate(transaction.timestamp)}",
+                    "$category · ${formatDate(transaction.timestamp)}$simSuffix",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1863,6 +2173,8 @@ internal fun categoryColor(hex: String): Color =
     runCatching { Color(android.graphics.Color.parseColor(hex)) }
         .getOrDefault(MaterialTheme.colorScheme.primary)
 
+private data class BudgetItemDraft(val name: String, val amount: String)
+
 @Composable
 private fun BudgetsScreen(
     data: HomeData,
@@ -1872,16 +2184,49 @@ private fun BudgetsScreen(
     onChanged: () -> Unit
 ) {
     var showBudgetDialog by remember { mutableStateOf(false) }
+    var editingBudget by remember { mutableStateOf<BudgetEntity?>(null) }
     var showGoalDialog by remember { mutableStateOf(false) }
     var selectedGoal by remember { mutableStateOf<SavingsGoalEntity?>(null) }
+    var budgetItems by remember { mutableStateOf<Map<Long, List<BudgetItemEntity>>>(emptyMap()) }
+    var budgetSpent by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
+    var reloadKey by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    LaunchedEffect(data.budgets, data.categories, data.summary, reloadKey) {
+        val loadedItems = withContext(Dispatchers.IO) {
+            database.budgetItemDao().all().groupBy { it.budgetId }
+        }
+        val zone = ZoneId.systemDefault()
+        val nowMonth = YearMonth.now(zone)
+        val loadedSpent = withContext(Dispatchers.IO) {
+            data.budgets.associate { budget ->
+                val months = budget.periodMonths.coerceAtLeast(1)
+                val start = CalendarDateRanges.month(
+                    nowMonth.minusMonths((months - 1).toLong()),
+                    zone
+                ).startInclusiveMillis
+                val end = CalendarDateRanges.month(nowMonth, zone).endExclusiveMillis
+                val spent = if (budget.categoryId == null) {
+                    database.transactionDao().summary(start, end).expenseCents
+                } else {
+                    database.transactionDao().expenseTotalsByCategory(start, end)
+                        .firstOrNull { it.categoryId == budget.categoryId }?.totalCents ?: 0L
+                }
+                budget.id to spent
+            }
+        }
+        budgetItems = loadedItems
+        budgetSpent = loadedSpent
+    }
     ScreenColumn {
         Text(stringResource(R.string.tab_budgets), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.month_current), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { showBudgetDialog = true }, Modifier.weight(1f)) {
+            Button(onClick = {
+                editingBudget = null
+                showBudgetDialog = true
+            }, Modifier.weight(1f)) {
                 Text(stringResource(R.string.add_budget))
             }
             OutlinedButton(onClick = { showGoalDialog = true }, Modifier.weight(1f)) {
@@ -1892,15 +2237,60 @@ private fun BudgetsScreen(
         else if (data.budgets.isEmpty()) Text(stringResource(R.string.budgets_empty_title))
         else data.budgets.forEach { budget ->
             val category = data.categories.firstOrNull { it.id == budget.categoryId }
-            val spent = budget.categoryId?.let { data.expensesByCategory[it] }
-                ?: if (budget.categoryId == null) data.summary.expenseCents else 0L
+            val spent = budgetSpent[budget.id] ?: 0L
             val progress = if (budget.monthlyLimitCents <= 0) 0f
                 else (spent.toFloat() / budget.monthlyLimitCents).coerceIn(0f, 1f)
+            val items = budgetItems[budget.id].orEmpty()
+            val accent = if (spent > budget.monthlyLimitCents && budget.monthlyLimitCents > 0) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.primary
+            }
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(category?.localizedName() ?: stringResource(R.string.all_categories), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.budget_spent, formatMoney(spent), formatMoney(budget.monthlyLimitCents)))
-                    LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                category?.localizedName() ?: stringResource(R.string.all_categories),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                stringResource(
+                                    if (budget.periodMonths <= 1) R.string.budget_period_month
+                                    else R.string.budget_period_months,
+                                    budget.periodMonths
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = {
+                            editingBudget = budget
+                            showBudgetDialog = true
+                        }) { Text(stringResource(R.string.edit_label)) }
+                    }
+                    Text(
+                        stringResource(R.string.budget_spent, formatMoney(spent), formatMoney(budget.monthlyLimitCents)),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        color = accent
+                    )
+                    items.forEach { item ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("• ${item.name}", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                formatMoney(item.amountCents),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1922,18 +2312,45 @@ private fun BudgetsScreen(
         }
     }
     if (showBudgetDialog) {
+        val editing = editingBudget
         CreateBudgetDialog(
             categories = data.categories.filter { it.kind == CategoryKind.EXPENSE },
+            existingBudget = editing,
+            existingItems = editing?.let { budgetItems[it.id].orEmpty() }.orEmpty(),
             existingBudgets = data.budgets,
-            onDismiss = { showBudgetDialog = false },
-            onSave = { category, amount ->
+            onDismiss = {
+                showBudgetDialog = false
+                editingBudget = null
+            },
+            onSave = { category, periodMonths, itemPairs ->
                 scope.launch {
                     try {
-                        val existing = database.budgetDao().forCategory(category.id)
-                        database.budgetDao().save(
-                            BudgetEntity(existing?.id ?: 0, category.id, amount)
-                        )
+                        val existingId = editing?.id
+                            ?: category?.id?.let { database.budgetDao().forCategory(it)?.id }
+                            ?: 0L
+                        database.withTransaction {
+                            val budgetId = database.budgetDao().save(
+                                BudgetEntity(
+                                    id = existingId,
+                                    categoryId = category?.id,
+                                    monthlyLimitCents = itemPairs.sumOf { it.second },
+                                    periodMonths = periodMonths
+                                )
+                            )
+                            database.budgetItemDao().deleteForBudget(budgetId)
+                            itemPairs.forEach { (name, amount) ->
+                                database.budgetItemDao().save(
+                                    BudgetItemEntity(
+                                        budgetId = budgetId,
+                                        name = name,
+                                        amountCents = amount
+                                    )
+                                )
+                            }
+                        }
                         showBudgetDialog = false
+                        editingBudget = null
+                        reloadKey++
                         onChanged()
                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     } catch (error: Exception) {
@@ -2003,49 +2420,158 @@ private fun BudgetsScreen(
 @Composable
 private fun CreateBudgetDialog(
     categories: List<CategoryEntity>,
+    existingBudget: BudgetEntity?,
+    existingItems: List<BudgetItemEntity>,
     existingBudgets: List<BudgetEntity>,
     onDismiss: () -> Unit,
-    onSave: (CategoryEntity, Long) -> Unit
+    onSave: (CategoryEntity?, Int, List<Pair<String, Long>>) -> Unit
 ) {
-    var selectedCategory by remember { mutableStateOf(categories.firstOrNull()) }
+    var selectedCategoryId by remember(existingBudget) {
+        mutableStateOf(existingBudget?.categoryId)
+    }
+    val selectedCategory = categories.firstOrNull { it.id == selectedCategoryId }
     var categoryMenu by remember { mutableStateOf(false) }
-    var amount by remember { mutableStateOf("") }
-    val amountCents = amount.toCentsOrNull()
+    var periodMonths by remember(existingBudget) {
+        mutableIntStateOf((existingBudget?.periodMonths ?: 1).coerceAtLeast(1))
+    }
+    var items by remember(existingBudget, existingItems) {
+        mutableStateOf(
+            if (existingItems.isEmpty()) listOf(BudgetItemDraft("", ""))
+            else existingItems.map { BudgetItemDraft(it.name, (it.amountCents / 100.0).let { value ->
+                if (it.amountCents % 100L == 0L) (it.amountCents / 100L).toString() else value.toString()
+            }) }
+        )
+    }
+    val itemsValid = items.isNotEmpty() && items.all {
+        it.name.isNotBlank() && (it.amount.toCentsOrNull() ?: 0L) > 0L
+    }
+    val totalCents = items.sumOf { it.amount.toCentsOrNull() ?: 0L }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_budget)) },
+        title = {
+            Text(stringResource(
+                if (existingBudget == null) R.string.add_budget else R.string.edit_budget
+            ))
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { categoryMenu = true }) {
-                    Text(selectedCategory?.localizedName() ?: stringResource(R.string.select_category))
-                }
-                DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
-                    categories.forEach { category ->
+            Column(
+                Modifier.height(460.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box {
+                    OutlinedButton(onClick = { categoryMenu = true }, Modifier.fillMaxWidth()) {
+                        Text(selectedCategory?.localizedName() ?: stringResource(R.string.all_categories))
+                    }
+                    DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
                         DropdownMenuItem(
-                            text = { Text(category.localizedName()) },
+                            text = { Text(stringResource(R.string.all_categories)) },
                             onClick = {
-                                selectedCategory = category
+                                selectedCategoryId = null
                                 categoryMenu = false
+                            }
+                        )
+                        categories.forEach { category ->
+                            DropdownMenuItem(
+                                text = { Text(category.localizedName()) },
+                                onClick = {
+                                    selectedCategoryId = category.id
+                                    categoryMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+                if (existingBudget == null && selectedCategoryId != null &&
+                    existingBudgets.any { it.categoryId == selectedCategoryId }
+                ) {
+                    Text(stringResource(R.string.budget_will_update), style = MaterialTheme.typography.bodySmall)
+                }
+                Text(stringResource(R.string.budget_period_label), style = MaterialTheme.typography.labelLarge)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(1, 3, 6, 12).forEach { months ->
+                        FilterChip(
+                            selected = periodMonths == months,
+                            onClick = { periodMonths = months },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (months == 1) R.string.budget_period_month
+                                        else R.string.budget_period_months,
+                                        months
+                                    )
+                                )
                             }
                         )
                     }
                 }
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it },
-                    label = { Text(stringResource(R.string.monthly_limit_kes)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true
-                )
-                if (selectedCategory != null && existingBudgets.any { it.categoryId == selectedCategory?.id }) {
-                    Text(stringResource(R.string.budget_will_update), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.budget_items_label), style = MaterialTheme.typography.labelLarge)
+                items.forEachIndexed { index, draft ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = draft.name,
+                            onValueChange = { value ->
+                                items = items.toMutableList().also {
+                                    it[index] = draft.copy(name = value)
+                                }
+                            },
+                            label = { Text(stringResource(R.string.budget_item_name)) },
+                            modifier = Modifier.weight(1.4f),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = draft.amount,
+                            onValueChange = { value ->
+                                items = items.toMutableList().also {
+                                    it[index] = draft.copy(amount = value)
+                                }
+                            },
+                            label = { Text(stringResource(R.string.budget_item_amount)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        if (items.size > 1) {
+                            IconButton(onClick = {
+                                items = items.toMutableList().also { it.removeAt(index) }
+                            }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_delete),
+                                    contentDescription = stringResource(R.string.remove)
+                                )
+                            }
+                        }
+                    }
                 }
+                OutlinedButton(
+                    onClick = { items = items + BudgetItemDraft("", "") },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.budget_add_item)) }
+                Text(
+                    stringResource(R.string.budget_total_derived, formatMoney(totalCents)),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { selectedCategory?.let { category -> amountCents?.let { onSave(category, it) } } },
-                enabled = selectedCategory != null && amountCents != null && amountCents > 0
+                onClick = {
+                    if (itemsValid) {
+                        onSave(
+                            selectedCategory,
+                            periodMonths,
+                            items.map { it.name.trim() to (it.amount.toCentsOrNull() ?: 0L) }
+                        )
+                    }
+                },
+                enabled = itemsValid && totalCents > 0L
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
@@ -2177,7 +2703,7 @@ private fun SettingsScreen(
     database: AppDatabase,
     onImport: () -> Unit,
     onRefresh: () -> Unit,
-    onCheckUpdates: () -> Unit,
+    onCheckUpdates: (() -> Unit)?,
     appLockState: AppLockState,
     widgetPreferences: WidgetPreferences,
     widgetUpdater: WidgetUpdater
@@ -2193,6 +2719,25 @@ private fun SettingsScreen(
     var backupUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val appSettingsState = remember(context) { AppSettingsState(context) }
+    val simLabelStore = remember(context) { SimLabelStore(context) }
+    val savedLaunchPage by appSettingsState.defaultLaunchPage.collectAsState(initial = LaunchPage.HOME)
+    val hideBalances by appSettingsState.hideBalancesByDefault.collectAsState(initial = true)
+    var launchMenuOpen by remember { mutableStateOf(false) }
+    var simLabels by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var editingSimSlot by remember { mutableStateOf<Int?>(null) }
+    var simReload by remember { mutableIntStateOf(0) }
+    var customCategories by remember { mutableStateOf<List<CategoryEntity>>(emptyList()) }
+    var categoryReload by remember { mutableIntStateOf(0) }
+    var showAddCategory by remember { mutableStateOf(false) }
+    LaunchedEffect(simReload) {
+        simLabels = simLabelStore.labels()
+    }
+    LaunchedEffect(categoryReload) {
+        customCategories = withContext(Dispatchers.IO) {
+            database.categoryDao().all().filter { !it.isDefault }
+        }
+    }
     val appLockEnabled by appLockState.enabled.collectAsState(initial = true)
     val hideWidgetAmounts by widgetPreferences.hideAmounts.collectAsState(initial = true)
     val canUseAppLock = AppLockAuthenticator.canAuthenticate(context)
@@ -2279,27 +2824,15 @@ private fun SettingsScreen(
         backupPassword = ""
         try {
             val backedUp = withContext(Dispatchers.IO) {
-                val transactions = database.transactionDao().forBackup()
-                val goals = database.savingsGoalDao().all()
-                val goalContributions = goals.flatMap { database.goalContributionDao().forGoal(it.id) }
-                val snapshot = BackupSnapshot(
-                    transactions = transactions,
-                    budgets = database.budgetDao().all(),
-                    goals = goals,
-                    goalContributions = goalContributions,
-                    recurring = database.recurringItemDao().active(),
-                    senderNames = senderAllowlist.senders().sorted(),
-                    budgetAlertsEnabled = budgetNotifications.isEnabled(),
-                    incomeEntries = database.incomeDao().all(),
-                    incomeDocuments = database.incomeDao().documents(),
-                    freedomProfile = database.freedomDao().profile(),
-                    debts = database.freedomDao().debts(),
-                    alertStates = database.alertStateDao().all()
+                val snapshot = BackupRepository.load(
+                    database,
+                    senderAllowlist,
+                    budgetNotifications
                 )
                 context.contentResolver.openOutputStream(uri)?.use { output ->
                     EncryptedTransactionBackup.write(snapshot, passphrase, output)
                 } ?: error("Unable to open the selected backup destination")
-                transactions.size
+                snapshot.transactions.size
             }
             android.widget.Toast.makeText(
                 context,
@@ -2322,6 +2855,64 @@ private fun SettingsScreen(
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.privacy_description))
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(MaterialTheme.spacing.medium),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    stringResource(R.string.security_simple_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    stringResource(R.string.security_simple_body),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_default_page_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.settings_default_page_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Box {
+                OutlinedButton(onClick = { launchMenuOpen = true }) {
+                    Text(stringResource(savedLaunchPage.labelRes))
+                }
+                DropdownMenu(expanded = launchMenuOpen, onDismissRequest = { launchMenuOpen = false }) {
+                    LaunchPage.entries.forEach { page ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(page.labelRes)) },
+                            onClick = {
+                                launchMenuOpen = false
+                                scope.launch { appSettingsState.setDefaultLaunchPage(page) }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_hide_balances_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.settings_hide_balances_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = hideBalances,
+                onCheckedChange = { hidden ->
+                    scope.launch { appSettingsState.setHideBalancesByDefault(hidden) }
+                }
+            )
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.settings_app_lock_title), style = MaterialTheme.typography.titleMedium)
@@ -2440,19 +3031,67 @@ private fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.restore_backup)) }
         HorizontalDivider()
+        Text(stringResource(R.string.sim_names_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.sim_names_description))
+        listOf(0, 1).forEach { slot ->
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    stringResource(R.string.sim_slot_default, slot + 1) +
+                        (simLabels[slot]?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { editingSimSlot = slot }) {
+                    Text(stringResource(R.string.edit_label))
+                }
+            }
+        }
+        HorizontalDivider()
+        Text(stringResource(R.string.custom_categories_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.custom_categories_description))
+        if (customCategories.isNotEmpty()) {
+            customCategories.forEach { category ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(category.localizedName(), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(
+                            if (category.kind == CategoryKind.INCOME) R.string.category_kind_income
+                            else R.string.category_kind_expense
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = { showAddCategory = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(stringResource(R.string.add_custom_category)) }
+        HorizontalDivider()
         Text(stringResource(R.string.feedback_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.feedback_description))
         OutlinedButton(
             onClick = { showFeedbackDialog = true },
             modifier = Modifier.fillMaxWidth()
         ) { Text(stringResource(R.string.feedback_open)) }
-        HorizontalDivider()
-        Text(stringResource(R.string.update_title), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.update_check_description))
-        OutlinedButton(
-            onClick = onCheckUpdates,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(stringResource(R.string.update_check)) }
+        if (onCheckUpdates != null) {
+            HorizontalDivider()
+            Text(stringResource(R.string.update_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.update_check_description))
+            OutlinedButton(
+                onClick = onCheckUpdates,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.update_check)) }
+        }
     }
     if (showBackupDialog) {
         PasswordDialog(
@@ -2498,27 +3137,12 @@ private fun SettingsScreen(
                                 EncryptedTransactionBackup.readSnapshot(it, passphrase)
                             } ?: error("Unable to open the selected backup")
                         }
-                        val inserted = database.withTransaction {
-                            val transactionCount = snapshot.transactions.chunked(500).sumOf { batch ->
-                                database.transactionDao().insertAll(batch).count { it >= 0 }
-                            }
-                            snapshot.budgets.forEach { database.budgetDao().save(it) }
-                            snapshot.goals.forEach { database.savingsGoalDao().save(it) }
-                            snapshot.goalContributions.forEach { database.goalContributionDao().insert(it) }
-                            snapshot.recurring.forEach { database.recurringItemDao().save(it) }
-                            snapshot.incomeDocuments.forEach { database.incomeDao().restoreDocument(it) }
-                            snapshot.incomeEntries.chunked(500).forEach { batch ->
-                                database.incomeDao().restoreAll(batch)
-                            }
-                            snapshot.freedomProfile?.let { database.freedomDao().saveProfile(it) }
-                            snapshot.debts.forEach { database.freedomDao().saveDebt(it) }
-                            snapshot.alertStates.forEach { database.alertStateDao().save(it) }
-                            transactionCount
-                        }
-                        if (snapshot.senderNames.isNotEmpty()) {
-                            senderAllowlist.replace(snapshot.senderNames.toSet())
-                        }
-                        budgetNotifications.setEnabled(snapshot.budgetAlertsEnabled)
+                        val inserted = BackupRepository.restore(
+                            database = database,
+                            snapshot = snapshot,
+                            senderAllowlist = senderAllowlist,
+                            budgetNotifications = budgetNotifications
+                        )
                         onRefresh()
                         android.widget.Toast.makeText(
                             context,
@@ -2540,6 +3164,62 @@ private fun SettingsScreen(
             }
         )
     }
+    editingSimSlot?.let { slot ->
+        SimNameDialog(
+            slot = slot,
+            current = simLabels[slot].orEmpty(),
+            onDismiss = { editingSimSlot = null },
+            onSave = { label ->
+                val trimmed = label.trim()
+                val fallback = resources.getString(R.string.sim_slot_default, slot + 1)
+                val finalLabel = trimmed.ifEmpty { fallback }
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            simLabelStore.setLabel(slot, trimmed)
+                            database.transactionDao().updateSimLabelBySlot(slot, finalLabel)
+                        }
+                        editingSimSlot = null
+                        simReload++
+                        onRefresh()
+                    } catch (error: Exception) {
+                        Log.e("PesaTrack", "Could not save SIM name", error)
+                        Toast.makeText(context, error.localizedMessage, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        )
+    }
+    if (showAddCategory) {
+        AddCategoryDialog(
+            onDismiss = { showAddCategory = false },
+            onSave = { name, kind, colorHex ->
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            database.categoryDao().save(
+                                CategoryEntity(
+                                    name = name,
+                                    nameSw = name,
+                                    icon = "category",
+                                    colorHex = colorHex,
+                                    kind = kind,
+                                    isDefault = false,
+                                    sortOrder = 100 + customCategories.size
+                                )
+                            )
+                        }
+                        showAddCategory = false
+                        categoryReload++
+                        onRefresh()
+                    } catch (error: Exception) {
+                        Log.e("PesaTrack", "Could not save custom category", error)
+                        Toast.makeText(context, error.localizedMessage, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        )
+    }
     if (showFeedbackDialog) {
         FeedbackDialog(
             darkTheme = darkTheme,
@@ -2547,6 +3227,94 @@ private fun SettingsScreen(
             onDismiss = { showFeedbackDialog = false }
         )
     }
+}
+
+@Composable
+private fun SimNameDialog(
+    slot: Int,
+    current: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var name by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.sim_rename_title, slot + 1)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.sim_name_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(name) }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}
+
+@Composable
+private fun AddCategoryDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, CategoryKind, String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(CategoryKind.EXPENSE) }
+    val colors = listOf("#EF6C00", "#2E7D32", "#1565C0", "#6A1B9A", "#C62828", "#00838F")
+    var colorHex by remember { mutableStateOf(colors.first()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.add_custom_category)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.category_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = kind == CategoryKind.EXPENSE,
+                        onClick = { kind = CategoryKind.EXPENSE },
+                        label = { Text(stringResource(R.string.category_kind_expense)) }
+                    )
+                    FilterChip(
+                        selected = kind == CategoryKind.INCOME,
+                        onClick = { kind = CategoryKind.INCOME },
+                        label = { Text(stringResource(R.string.category_kind_income)) }
+                    )
+                }
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    colors.forEach { hex ->
+                        FilterChip(
+                            selected = colorHex == hex,
+                            onClick = { colorHex = hex },
+                            label = { Text(hex) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(name.trim(), kind, colorHex) },
+                enabled = name.isNotBlank()
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
 }
 
 private const val FEEDBACK_EMAIL = "dakan29@yahoo.com"
@@ -2839,3 +3607,10 @@ private fun Long.toKesString(): String = BigDecimal.valueOf(this, 2).toPlainStri
 private fun csvField(value: String): String =
     "\"${value.replace("\"", "\"\"")}\""
 
+
+
+private tailrec fun Context.findFragmentActivityForReveal(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is android.content.ContextWrapper -> baseContext.findFragmentActivityForReveal()
+    else -> null
+}

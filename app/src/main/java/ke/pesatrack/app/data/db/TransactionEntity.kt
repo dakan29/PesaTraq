@@ -43,7 +43,13 @@ data class TransactionEntity(
      * authorisations can be in USD, ZAR, EUR or GBP. Keeping the code lets the UI show
      * each transaction in its own currency instead of mislabelling it as shillings.
      */
-    val currency: String = "KES"
+    val currency: String = "KES",
+    /** Subscription id reported by the phone for dual-SIM SMS delivery, when available. */
+    val simSubscriptionId: Int? = null,
+    /** Zero-based SIM slot that received the message, when available. */
+    val simSlotIndex: Int? = null,
+    /** Friendly SIM name captured or renamed by the user. */
+    val simLabel: String? = null
 )
 
 data class CategoryTotal(

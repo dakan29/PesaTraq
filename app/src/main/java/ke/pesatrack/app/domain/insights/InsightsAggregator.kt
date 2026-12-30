@@ -279,7 +279,8 @@ object InsightsAggregator {
             removedIgnored = rows.count { it.role == InsightRole.IGNORED },
             smRideCount = rides.size,
             smRideKes = rides.sumOf { signedCents(it) },
-            smRideDays = rides.map { it.local.toLocalDate() }.distinct().size
+            smRideDays = rides.map { it.local.toLocalDate() }.distinct().size,
+            rows = rows
         )
     }
 

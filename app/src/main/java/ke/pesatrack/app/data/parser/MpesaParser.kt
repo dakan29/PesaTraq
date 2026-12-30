@@ -77,6 +77,17 @@ class MpesaParser : MessageParser {
                 """${CODE}You have received (?<amount>$AMOUNT) from (?<counterparty>.+?)\s+on $DATE_TIME""",
                 RegexOption.IGNORE_CASE
             ),
+            // Till-to-till transfers can say "sent to ... TILL ..." or "transferred to ..."
+            // instead of the classic "paid to <merchant>" wording. Match them before the
+            // generic paybill/sent patterns so they stay in the TILL bucket.
+            TxType.TILL to Regex(
+                """$CODE(?<amount>$AMOUNT)\s+(?:paid|sent|transferred)\s+to\s+(?<counterparty>.+?(?:\btill\b|\bbuy\s+goods\b).+?)\.?\s+on $DATE_TIME""",
+                RegexOption.IGNORE_CASE
+            ),
+            TxType.TILL to Regex(
+                """$CODE(?<amount>$AMOUNT)\s+(?:paid|sent|transferred)\s+to\s+(?:TILL\s*)?(?<reference>\d{4,8})\s*[-–]?\s*(?<counterparty>.*?)\.?\s+on $DATE_TIME""",
+                RegexOption.IGNORE_CASE
+            ),
             TxType.PAYBILL to Regex(
                 """$CODE(?<amount>$AMOUNT) sent to (?<counterparty>.+?)\s+for account (?<reference>\S+)\s+on $DATE_TIME""",
                 RegexOption.IGNORE_CASE

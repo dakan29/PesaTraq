@@ -15,6 +15,9 @@ interface CategoryDao {
 
     @Query("SELECT id FROM categories WHERE name = :name LIMIT 1")
     suspend fun idByName(name: String): Long?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(category: CategoryEntity): Long
 }
 
 @Dao

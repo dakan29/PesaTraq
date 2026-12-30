@@ -36,10 +36,11 @@ class ParserPipelineTest {
                     .map { line -> line.split('\t', limit = 3) }
                     .toList()
             }
-        assertEquals(79, fixtures.size)
-        assertEquals(50, fixtures.count { it[1] == "MPESA" && it[0] != "IGNORED" })
-        assertEquals(5, fixtures.count { it[1] == "AIRTELMONEY" })
-        assertEquals(14, fixtures.count { it[0] == "BANK_CREDIT" || it[0] == "BANK_DEBIT" })
+        assertEquals(88, fixtures.size)
+        assertEquals(54, fixtures.count { it[1] == "MPESA" && it[0] != "IGNORED" })
+        assertEquals(6, fixtures.count { it[1] == "AIRTELMONEY" })
+        assertEquals(2, fixtures.count { it[1] == "LOOP" })
+        assertEquals(16, fixtures.count { it[0] == "BANK_CREDIT" || it[0] == "BANK_DEBIT" })
         assertEquals(5, fixtures.count { it[0] == "IGNORED" })
 
         fixtures.forEachIndexed { index, fields ->
@@ -58,6 +59,7 @@ class ParserPipelineTest {
                     "MPESA" -> assertEquals(TxSource.MPESA, transaction.source)
                     "AIRTELMONEY" -> assertEquals(TxSource.AIRTEL, transaction.source)
                     "TALA", "BRANCH", "MSHWARI" -> assertEquals(TxSource.LOAN_APP, transaction.source)
+                    "LOOP" -> assertEquals(TxSource.OTHER, transaction.source)
                     else -> assertEquals(TxSource.BANK, transaction.source)
                 }
             }
@@ -83,6 +85,78 @@ class ParserPipelineTest {
                 .atZone(ZoneId.of("Africa/Nairobi")).toInstant().toEpochMilli(),
             transaction.timestamp
         )
+    }
+
+    @Test
+    fun maskedRecipientNamesAndTillToTillMessagesAreParsedCorrectly() {
+        val sent = pipeline.parse(
+            "MPESA",
+            "SHK1A2B3C59 Confirmed. Ksh500.00 sent to JANE D*** 0712***456 on 5/11/26 at 2:15 PM. " +
+                "New M-PESA balance is Ksh2,750.50. Transaction cost, Ksh7.00.",
+            receivedAt = 1L
+        )
+        assertTrue(sent is ParseResult.Success)
+        val sentTx = (sent as ParseResult.Success).transaction
+        assertEquals("JANE D***", sentTx.counterparty)
+        assertEquals(275_050L, sentTx.balanceCents)
+
+        val till = pipeline.parse(
+            "MPESA",
+            "SHK1A2B3C57 Confirmed. Ksh360.00 paid to TILL 123456 - NAIVAS SUPERMARKET on 5/11/26 " +
+                "at 2:15 PM. New M-PESA balance is Ksh1,205.50. Transaction cost, Ksh0.00.",
+            receivedAt = 1L
+        )
+        assertTrue(till is ParseResult.Success)
+        val tillTx = (till as ParseResult.Success).transaction
+        assertEquals(TxType.TILL, tillTx.type)
+        assertEquals("123456", tillTx.reference)
+        assertEquals("NAIVAS SUPERMARKET", tillTx.counterparty)
+
+        val tillToTill = pipeline.parse(
+            "MPESA",
+            "SHK1A2B3C58 Confirmed. Ksh361.00 sent to TILL 654321 QUICKMART on 5/11/26 at 2:15 PM. " +
+                "New M-PESA balance is Ksh1,206.50. Transaction cost, Ksh0.00.",
+            receivedAt = 1L
+        )
+        assertTrue(tillToTill is ParseResult.Success)
+        assertEquals(TxType.TILL, (tillToTill as ParseResult.Success).transaction.type)
+    }
+
+    @Test
+    fun airtelLoopAndPesaLinkBalancesAndSourcesAreDetected() {
+        val airtel = pipeline.parse(
+            "AIRTELMONEY",
+            "A1B2C3D4EA You sent KES 125.00 to JANE DOE 0733333335 on 5/11/26 at 2:15 PM. " +
+                "Airtel Money balance: KES 495.00.",
+            receivedAt = 1L
+        )
+        assertTrue(airtel is ParseResult.Success)
+        assertEquals(49_500L, (airtel as ParseResult.Success).transaction.balanceCents)
+
+        val loop = pipeline.parse(
+            "LOOP",
+            "LOOP Your Loop wallet has been credited with KES 1,000.00 from JANE DOE on 05/11/2026. " +
+                "Ref LP12345678. Available balance: KES 1,450.00.",
+            receivedAt = 1L
+        )
+        assertTrue(loop is ParseResult.Success)
+        val loopTx = (loop as ParseResult.Success).transaction
+        assertEquals(TxSource.OTHER, loopTx.source)
+        assertEquals(TxType.RECEIVED, loopTx.type)
+        assertEquals(145_000L, loopTx.balanceCents)
+        assertEquals("LP12345678", loopTx.reference)
+
+        val pesalink = pipeline.parse(
+            "PESALINK",
+            "PESALINK KES 3,000.00 has been debited from your bank account to JOHNSON KAMAU. " +
+                "Ref PL87654321.",
+            receivedAt = 1L
+        )
+        assertTrue(pesalink is ParseResult.Success)
+        val pesalinkTx = (pesalink as ParseResult.Success).transaction
+        assertEquals(TxSource.BANK, pesalinkTx.source)
+        assertEquals(TxType.BANK_DEBIT, pesalinkTx.type)
+        assertEquals("JOHNSON KAMAU", pesalinkTx.counterparty)
     }
 
     @Test

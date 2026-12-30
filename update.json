@@ -1,21 +1,21 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
-  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.7-universal.apk",
-  "sha256": "85e1aa38e9d64ff83c5e215db90ce8216476510b816a752bf7e5dfffded0b09e",
-  "publishedAt": "2026-12-27",
+  "versionCode": 9,
+  "versionName": "1.8",
+  "apkUrl": "https://raw.githubusercontent.com/dakan29/PesaTraq/main/builds/PesaTraq-1.8-universal.apk",
+  "sha256": "6e86c211917c86d8aec69682215de2b481fb9645675f2460ae023cf11cf70d0f",
+  "publishedAt": "2026-12-30",
   "notes": [
-    "App lock: protect your ledger with your fingerprint, face, or device PIN, pattern or password. PesaTraQ locks when you open it or return from the background, and you can turn the lock off in Settings.",
-    "Home-screen widget: see this month's spend against your budget and the safe daily amount at a glance. Amounts stay hidden by default for privacy, with a one-tap import button.",
-    "Share to PesaTraQ: share a payment or SMS text from any app and PesaTraQ parses it, shows a confirmation preview, and skips transactions you already have.",
-    "App shortcuts: press and hold the PesaTraQ icon to jump straight to Import SMS, Add expense, Insights, or the Freedom plan.",
-    "Insights and Home refinements: a top-5 category spending pie, a live Nairobi clock, and Home recent transactions that open the filtered Activity list."
+    "Search and details: search every transaction by merchant, person, note, category or reference, and see the exact time, sender, SIM label and reference in transaction details.",
+    "Itemized budgets and debt planning: budget totals now add up from line items with variable periods, plus debt management with lender and due-day fields and scheduled payout plans with reminders.",
+    "Smarter parsing and privacy: masked M-PESA names, till-to-till payments, Loop and PesaLink are recognised; dual-SIM labels are editable and balances can be hidden with a PIN or biometric reveal.",
+    "Safer updates: PesaTraQ saves and verifies an encrypted pre-update snapshot before an update, restores it at launch if needed, and deletes it after a successful launch so data and custom categories persist.",
+    "Insights and personalisation: a needs vs wants chart, customizable keyword insights, an AI-agent share-and-save flow, a cleaner colour-coded UI, a selectable default launch page and plain-language security copy."
   ],
   "notesSw": [
-    "Kuingia kwa nenosha: linda daftari yako kwa alama ya kidole, uso, au PIN, mduara au nenosha ya kifaa. PesaTraQ inafungwa unapofungua au kurudi kutoka mandhari ya nyuma, na unaweza kuzima kuingia huku kwenye Mipangilio.",
-    "Kidole cha skrini ya nyumbani: ona matumizi ya mwezi huu dhidi ya bajeti yako na kiasi salama cha kutumia kwa siku kwa mtazamo mmoja. Kiasi hufichwa kwa chaguo-msingi kwa faragha, na kitufe cha upakiaji wa moja kwa moja.",
-    "Shiriki hadi PesaTraQ: shiriki maandishi ya malipo au SMS kutoka programu yoyote na PesaTraQ itayatafsiri, kuonyesha hakiki ya uthibitisho, na kiruka miamala uliyo nayo tayari.",
-    "Njia za mkato za programu: shinikiza na ushikilie icon ya PesaTraQ kuruka moja kwa moja kwenye Pakia SMS, Ongeza gharama, Maonero, au Mpango wa Uhuru.",
-    "Uboreshaji wa Maonero na Nyumbani: chati ya duara ya kategoria 5 bora za matumizi, saa hai ya Nairobi, na miamala ya hivi karibuni kwenye Nyumbani sasa inafungua orodha ya Shughuli iliyochujwa."
+    "Utafutaji na undani: tafuta kila muamala kwa mfanyabiashara, mtu, dokezo, kategoria au kumbukumbu, na uone muda kamili, mtumaji, lebo ya SIM na kumbukumbu kwenye undani wa muamala.",
+    "Bajeti za vipengele na madeni: jumla ya bajeti sasa hukokotolewa kutoka vipengele na vipindi hubadilika, pamoja na usimamizi wa madeni yenye mkopeshaji na siku ya kulipwa na mipango ya malipo yanayojirudia yenye vikumbusho.",
+    "Uchambuzi na faragha: majina ya M-PESA yaliyofichwa, malipo ya till-to-till, Loop na PesaLink hutambuliwa; lebo za SIM mbili hubadilika na salio linaweza kufichwa kwa PIN au alama ya kibaiolojia.",
+    "Masasisho salama: PesaTraQ huhifadhi na kuthibitisha nakala fiche ya kabla ya sasisho, kuirejesha wakati wa kuanza ikihitajika, na kuiweka sawa baada ya kuanza kwa mafanikio ili data na kategoria maalum zibaki.",
+    "Maonero na ubinafsishaji: chati ya mahitaji dhidi ya matakwa, maarifa ya maneno muhimu yanayoweza kubadilishwa, mtiririko wa kushiriki na kuhifadhi na wakala wa AI, kiolesura safi chenye rangi, ukurasa wa kuanza unaochaguliwa na maelezo rahisi ya usalama."
   ]
 }

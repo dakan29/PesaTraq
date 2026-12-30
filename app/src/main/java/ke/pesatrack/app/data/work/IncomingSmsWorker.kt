@@ -33,7 +33,10 @@ class IncomingSmsWorker(
                     id = null,
                     sender = sender,
                     body = body,
-                    timestamp = timestamp
+                    timestamp = timestamp,
+                    simSubscriptionId = inputData.getInt(KEY_SUBSCRIPTION_ID, -1).takeIf { it >= 0 },
+                    simSlotIndex = inputData.getInt(KEY_SLOT_INDEX, -1).takeIf { it >= 0 },
+                    simLabel = inputData.getString(KEY_SIM_LABEL)
                 )
             )
             try {
@@ -59,6 +62,9 @@ class IncomingSmsWorker(
         const val KEY_SENDER = "sender"
         const val KEY_BODY = "body"
         const val KEY_TIMESTAMP = "timestamp"
+        const val KEY_SUBSCRIPTION_ID = "subscription_id"
+        const val KEY_SLOT_INDEX = "slot_index"
+        const val KEY_SIM_LABEL = "sim_label"
         const val KEY_IGNORED = "ignored"
         const val KEY_ERROR = "error"
     }

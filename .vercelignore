@@ -4,8 +4,16 @@
 !index.html
 !privacy.html
 !update.json
+!robots.txt
+!sitemap.xml
+!sitemap-github.xml
+!llms.txt
+!llms-full.txt
 !builds/
+!builds/README.md
 !screenshots/
 !screenshots/**
+!builds/PesaTraq-1.8-universal.apk
+!builds/PesaTraq-1.8-arm64.apk
 !builds/PesaTraq-1.7-universal.apk
 !builds/PesaTraq-1.7-arm64.apk

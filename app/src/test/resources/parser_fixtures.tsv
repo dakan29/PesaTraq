@@ -78,3 +78,12 @@ IGNORED	MPESA	Special offer: enjoy a limited time offer and discount today.
 IGNORED	MPESA	Your balance is KES 100.00.
 IGNORED	UNKNOWN	Win a prize now. Buy now and subscribe now.
 IGNORED	UNKNOWN	Your one-time password is 123456.
+TILL	MPESA	SHK1A2B3C57 Confirmed. Ksh360.00 paid to TILL 123456 - NAIVAS SUPERMARKET on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,205.50. Transaction cost, Ksh0.00.
+TILL	MPESA	SHK1A2B3C58 Confirmed. Ksh361.00 sent to TILL 654321 QUICKMART on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh1,206.50. Transaction cost, Ksh0.00.
+SENT	MPESA	SHK1A2B3C59 Confirmed. Ksh500.00 sent to JANE D*** 0712***456 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh2,750.50. Transaction cost, Ksh7.00.
+RECEIVED	MPESA	SHK1A2B3C60 Confirmed. You have received Ksh1,500.00 from JOHN D*** 0712***789 on 5/11/26 at 2:15 PM. New M-PESA balance is Ksh3,250.50.
+SENT	AIRTELMONEY	A1B2C3D4EA You sent KES 125.00 to JANE DOE 0733333335 on 5/11/26 at 2:15 PM. Airtel Money balance: KES 495.00.
+RECEIVED	LOOP	LOOP Your Loop wallet has been credited with KES 1,000.00 from JANE DOE on 05/11/2026. Ref LP12345678. Available balance: KES 1,450.00.
+SENT	LOOP	LOOP Your Loop wallet has been debited with KES 250.00 to BOB SMITH on 05/11/2026. Ref LP87654321. Available balance: KES 1,200.00.
+BANK_CREDIT	PESALINK	PESALINK KES 5,000.00 has been credited to your bank account from JANE DOE via PesaLink. Ref PL12345678.
+BANK_DEBIT	PESALINK	PESALINK KES 3,000.00 has been debited from your bank account to JOHNSON KAMAU. Ref PL87654321.

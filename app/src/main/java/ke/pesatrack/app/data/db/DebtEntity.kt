@@ -10,5 +10,8 @@ data class DebtEntity(
     val balanceCents: Long,
     val annualRatePercent: Double,
     val minimumPaymentCents: Long,
-    val createdAt: Long = 0
+    val createdAt: Long = 0,
+    val lender: String = "",
+    val dueDayOfMonth: Int = 1,
+    val lastPaymentAt: Long? = null
 )

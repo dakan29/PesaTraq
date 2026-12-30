@@ -46,7 +46,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun UpdateScreen(
     checker: UpdateChecker,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onBeforeInstall: suspend () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -99,8 +100,12 @@ internal fun UpdateScreen(
             checker.openInstallPermissionSettings()
             return
         }
-        if (!checker.install(file)) {
-            Toast.makeText(context, R.string.update_open_failed, Toast.LENGTH_SHORT).show()
+        // Save a verified encrypted snapshot before handing over to Android's installer.
+        scope.launch {
+            runCatching { onBeforeInstall() }
+            if (!checker.install(file)) {
+                Toast.makeText(context, R.string.update_open_failed, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

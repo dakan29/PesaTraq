@@ -1,0 +1,56 @@
+# PesaTraQ
+
+> PesaTraQ is a free, private, offline-first Android money tracker built for Kenya. It turns financial SMS from M-PESA and Fuliza, Airtel Money, Loop, PesaLink, Equitel and Kenyan banks into a searchable KES ledger with budgets, savings goals, debt payoff plans, scheduled payout plans, wallet balances and a plain-language Insights dashboard. No account, no ads, no analytics; financial data stays on the device in an encrypted database.
+
+- Canonical website: https://pesatraq.vercel.app/
+- GitHub Pages mirror: https://dakan29.github.io/PesaTraq/
+- Source code: https://github.com/dakan29/PesaTraq
+- Privacy policy: https://pesatraq.vercel.app/privacy.html
+- Full guide for AI assistants: https://pesatraq.vercel.app/llms-full.txt
+- Feedback email: dakan29@yahoo.com (subject: PesaTraQ wish list)
+- Current version: 1.8 (`versionCode` 9), released 30 December 2026
+- Price: free; no ads, no account, no in-app purchases in version 1.8
+- Platform: Android 8.0 (API 26) and newer; not available for iPhone
+- Languages: English and Swahili (full string parity); light and dark themes; 200% font support
+- Distribution: signed, non-debuggable release APK from the website and GitHub; a Play-compliant build is prepared for Google Play internal testing
+
+## Download
+
+- Universal APK: https://pesatraq.vercel.app/builds/PesaTraq-1.8-universal.apk
+- arm64-only APK: https://pesatraq.vercel.app/builds/PesaTraq-1.8-arm64.apk
+- Update manifest: https://pesatraq.vercel.app/update.json
+- Install steps: https://pesatraq.vercel.app/#install
+
+## Key features in 1.8
+
+- Searchable transaction ledger with exact transaction time, sender, SIM label, reference and manual entries.
+- SMS parsing for M-PESA/Fuliza (including masked recipient names and till-to-till confirmation wording), Airtel Money balances, Loop wallet, PesaLink and bank alerts.
+- Dual-SIM support per transaction with editable SIM names.
+- Itemized budgets whose totals are derived automatically, variable budget periods and category budgets.
+- Debt management with snowball/avalanche payoff strategies and scheduled payout plans with reminders.
+- Needs vs wants chart and customizable keyword insights on the Insights dashboard.
+- AI-agent Insights flow: share an aggregate summary with an agent installed on the phone (no account numbers or personal names) and share the reply back to save it in PesaTraQ.
+- Encrypted pre-update snapshot: save and verify before installing an update, restore at launch if needed, delete after a successful launch.
+- Cleaner colour-coded UI; balance hiding with PIN/biometric reveal; selectable default launch page (Home, Freedom, Transactions, Budgets, Wallets, Insights).
+- Wallet balances including Airtel Money; Fuliza and mobile-loan balances feed Freedom debt planning.
+- Foreign currency stays in its original currency and is never converted; budgets, charts and totals are in KES.
+- Money is stored as exact `Long` cents; dates and calendar logic use `Africa/Nairobi`.
+- Canvas charts include tap-to-view captions; layouts support 200% font scaling.
+- Custom categories and options persist across app updates.
+- Offline-first privacy: app lock, encrypted local database (Android Keystore), encrypted backup/restore, CSV export.
+
+## Permissions and privacy
+
+- SMS (`READ_SMS`, `RECEIVE_SMS`) optional: only allowlisted financial senders; onboarding asks for permission and messages are parsed on-device.
+- Notifications optional: budget, money and payout reminders.
+- Direct APK build: `INTERNET` is used only to check the official GitHub update manifest and download an approved APK; `REQUEST_INSTALL_PACKAGES` is used only to open Android's installer for verified updates.
+- Google Play build: removes the GitHub updater, `INTERNET`, `REQUEST_INSTALL_PACKAGES`, package-archive query and `FileProvider`; Google Play handles updates.
+- No analytics SDK, no ads, no accounts, no sale or upload of SMS or transaction data.
+
+## Links
+
+- Privacy policy: https://pesatraq.vercel.app/privacy.html
+- Release notes: https://github.com/dakan29/PesaTraq/blob/main/release-notes-en-US.txt
+- Build checksums and install notes: https://pesatraq.vercel.app/builds/README.md
+- Issue tracker: https://github.com/dakan29/PesaTraq/issues
+- Gallery screenshots: PII-free 1.4 assets at https://pesatraq.vercel.app/screenshots/

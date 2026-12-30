@@ -9,7 +9,17 @@ import ke.pesatrack.app.domain.TxType
 data class BudgetEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val categoryId: Long?,
-    val monthlyLimitCents: Long
+    val monthlyLimitCents: Long,
+    /** Number of months shown together when checking spending against this budget. */
+    val periodMonths: Int = 1
+)
+
+@Entity(tableName = "budget_items", indices = [Index(value = ["budgetId"])])
+data class BudgetItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val budgetId: Long,
+    val name: String,
+    val amountCents: Long
 )
 
 @Entity(tableName = "savings_goals")

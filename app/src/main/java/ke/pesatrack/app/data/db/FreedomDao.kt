@@ -21,6 +21,9 @@ interface FreedomDao {
 
     @Query("DELETE FROM debts WHERE id = :id")
     suspend fun deleteDebt(id: Long)
+
+    @Query("SELECT * FROM debts WHERE id = :id LIMIT 1")
+    suspend fun debtById(id: Long): DebtEntity?
 }
 
 @Dao
